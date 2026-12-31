@@ -2,6 +2,6 @@
 <resources>
     <!-- Startup splash and window background before the app's theme loads: always the icon green (in light and dark mode),
          to match the app-icon background, so the tap-to-open zoom flows straight into the splash -->
-    <color name="splash_bg">#FFFFFFFF</color>
-    <bool name="splash_light_bars">true</bool>
+    <color name="splash_bg">#FF0B4A39</color>
+    <bool name="splash_light_bars">false</bool>
 </resources>

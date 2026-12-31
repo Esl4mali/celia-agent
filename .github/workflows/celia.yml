@@ -65,7 +65,14 @@ jobs:
         run: |
           tag="v$(python3 scripts/release_version.py name)"
           python3 scripts/release_version.py changelog > notes.md
-          gh release create "$tag" out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Celia Agent ${tag#v}" --notes-file notes.md
+          # the same version is rebuilt until it is finished: replace its file and move its tag
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --latest --notes-file notes.md
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          else
+            gh release create "$tag" out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Celia Agent ${tag#v}" --notes-file notes.md
+          fi
           python3 - <<'PY'
           import datetime, glob, hashlib, json, os
           v = json.load(open('version.json'))

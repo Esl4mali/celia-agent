@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths-ignore: ['**.md']
   workflow_dispatch:
+env:
+  FAST: -Dorg.gradle.workers.max=4 -Dorg.gradle.parallel=true -Dorg.gradle.jvmargs=-Xmx5g -Dkotlin.daemon.jvmargs=-Xmx5g
 permissions:
   contents: read
 concurrency:
@@ -23,7 +25,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - run: chmod +x gradlew
       - if: github.job == 'test'
-        run: ./gradlew :app:testDebugUnitTest --continue
+        run: ./gradlew $FAST :app:testDebugUnitTest --continue
       - if: github.job == 'build'
         env: { GH_TOKEN: '${{ github.token }}', NETCAP_REPO: '${{ github.repository }}' }
         run: bash scripts/netcap_release/netcap_release.sh ci
@@ -32,7 +34,7 @@ jobs:
         run: |
           test -n "$KEYSTORE"
           echo "$KEYSTORE" | base64 -d > app/release.jks
-          ./gradlew :app:assembleRelease -Pabi=arm64 -PappId=ai.celiaag "-PappName=Celia Agent"
+          ./gradlew $FAST :app:assembleRelease -Pabi=arm64 -PappId=ai.celiaag "-PappName=Celia Agent"
           rm -f app/release.jks
           mkdir out
           apk="out/Celia-Agent-v$(python3 scripts/release_version.py name).apk"

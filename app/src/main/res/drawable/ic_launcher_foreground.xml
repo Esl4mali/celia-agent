@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Celia Agent logo: the letter C. -->
+<!-- Celia Agent logo: a C-shaped robot holding a speech bubble. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M67.98,39.01A20.5,20.5 0,1 0,67.98 68.99" android:strokeColor="#FF76C9BA" android:strokeWidth="10.5" android:strokeLineCap="round" />
+    <path android:fillColor="#FF76C9BA" android:pathData="M73.04,42.08A22.08,22.08 0,1 0,73.04,71.12A17.48,17.48 0,0 1,54.04,71.42L43.83,71.27L48.01,65.07A17.48,17.48 0,0 1,73.04,42.08Z" />
+    <path android:fillColor="#FF76C9BA" android:pathData="M29.44,55.59A4.42,4.42 0,0 1,38.28,55.59L38.28,60.37A4.42,4.42 0,0 1,29.44,60.37Z" />
+    <path android:fillColor="#FF76C9BA" android:pathData="M40.04,32.23A3.40,3.40 0,0 1,46.85,32.23L46.85,32.23A3.40,3.40 0,0 1,40.04,32.23Z" />
+    <path android:strokeColor="#FF76C9BA" android:strokeWidth="2.39" android:pathData="M46.47,37.92L43.44,32.23" />
+    <path android:fillColor="#FFEAB566" android:pathData="M57.04,52.55A2.30,2.30 0,0 1,61.64,52.55L61.64,56.05A2.30,2.30 0,0 1,57.04,56.05ZM66.24,52.55A2.30,2.30 0,0 1,70.84,52.55L70.84,56.05A2.30,2.30 0,0 1,66.24,56.05Z" />
 </vector>

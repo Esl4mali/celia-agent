@@ -1,0 +1,9 @@
+Celia Agent
+Modified version, first changed on 2026-12-31. Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Based on AntiGem 3.0.0-beta.11, https://github.com/antigem/antigem
+Copyright (C) 2026 Santosh Kurmi and contributors. GPL-3.0 or any later version.
+Celia Agent is a separate project and is not endorsed by the authors of AntiGem.
+
+Arabic translation based on work by AbdulAziz-Hatem.
+Other third-party notices are in app/src/main/assets/licenses.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Celia Agent logo: the letter C. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M67.98,39.01A20.5,20.5 0,1 0,67.98 68.99" android:strokeColor="#FF76C9BA" android:strokeWidth="10.5" android:strokeLineCap="round" />
+</vector>

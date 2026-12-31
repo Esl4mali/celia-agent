@@ -1,0 +1,32 @@
+{
+ "format": "celia-language-index",
+ "format_version": 1,
+ "languages": [
+  {
+   "id": "ar",
+   "code": "ar",
+   "name": "Arabic",
+   "native_name": "العربية",
+   "variant": "",
+   "rtl": true,
+   "description": "Arabic for Celia Agent.",
+   "authors": [
+    {
+     "name": "AbdulAziz-Hatem",
+     "github": "AbdulAziz-Hatem",
+     "role": "Translation & Review"
+    }
+   ],
+   "based_on": "",
+   "app_version": "1.0.0",
+   "translated": 13394,
+   "outdated": 0,
+   "total": 13857,
+   "path": "languages/ar/ar.json",
+   "commit": "",
+   "updated": "2026-12-25",
+   "size": 2115896,
+   "sha256": "e0857f97119c816a69216d77a520087a3313f1792f492a14eda9501040faa053"
+  }
+ ]
+}

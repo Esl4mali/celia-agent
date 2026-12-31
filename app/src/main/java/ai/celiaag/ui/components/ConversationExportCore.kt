@@ -1,0 +1,538 @@
+package ai.celiaag.ui.components
+
+import ai.celiaag.domain.model.ChatMessage
+import ai.celiaag.domain.model.MessageRole
+import ai.celiaag.domain.model.ToolCall
+import ai.celiaag.i18n.L
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Pure-Kotlin conversation export formatters (Markdown and static, script-escaped HTML) shared across Android and Desktop.
+ * Agent HTML, inline scripts and raw tags are always escaped and never executed.
+ */
+object ConversationExportCore {
+
+    fun sanitizeExportFileName(title: String, extension: String, now: Date = Date()): String {
+        val sanitizedTitle = title.take(80).replace(Regex("[^a-zA-Z0-9._-]"), "_").take(40).ifBlank { "conversation" }
+        val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now)
+        return "${sanitizedTitle}_${timeStamp}.$extension"
+    }
+
+    fun generateMarkdown(title: String, conversationId: String, messages: List<ChatMessage>, now: Date = Date()): String {
+        return buildString {
+            markdownHeader(this, title, conversationId, now)
+            for (msg in messages) markdownMessage(this, msg)
+        }
+    }
+
+    internal fun markdownHeader(sb: Appendable, title: String, conversationId: String, now: Date) {
+        val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(now)
+
+        sb.append("# ").append(title.ifBlank { L.components.conversationExportHelper.antigravityChat }).append("\n\n")
+        sb.append("> **Exported on:** ").append(dateStr).append("\n")
+        sb.append("> **Conversation ID:** `").append(escapeMdInline(conversationId)).append("`\n\n")
+        sb.append("---\n\n")
+    }
+
+    internal fun markdownMessage(sb: Appendable, msg: ChatMessage) {
+        when (msg.role) {
+            MessageRole.USER -> {
+                sb.append("### 👤 User\n\n")
+                if (msg.attachments.isNotEmpty()) {
+                    sb.append("**Attachments:**\n")
+                    for (att in msg.attachments) {
+                        sb.append("- 📎 ").text(att.name).append("\n")
+                    }
+                    sb.append("\n")
+                }
+                sb.text(msg.content, trim = true).append("\n\n")
+                sb.append("---\n\n")
+            }
+            MessageRole.ASSISTANT -> {
+                sb.append("### 🤖 Assistant\n\n")
+
+                val thought = msg.thoughtText
+                if (!thought.isNullOrBlank()) {
+                    sb.append("<details><summary>💭 <i>Thinking Process</i></summary>\n\n")
+                    sb.text(thought, trim = true).append("\n\n")
+                    sb.append("</details>\n\n")
+                }
+
+                if (msg.toolCalls.isNotEmpty()) {
+                    for (tc in msg.toolCalls) {
+                        val statusBadge = if (tc.exitCode != null) " (exit ${tc.exitCode})" else ""
+                        sb.append("<details><summary>🔧 <b>").text(tc.name, html = true)
+                            .append("</b>: <code>").text(tc.command, html = true, inline = true)
+                            .append("</code>").append(statusBadge).append("</summary>\n\n")
+                        if (tc.output.isNotBlank()) {
+                            sb.append("```\n").text(tc.output, trim = true).append("\n```\n\n")
+                        }
+                        sb.append("</details>\n\n")
+                    }
+                }
+
+                if (msg.content.isNotBlank()) {
+                    sb.text(msg.content, trim = true).append("\n\n")
+                }
+                sb.append("---\n\n")
+            }
+            MessageRole.SYSTEM -> {
+                sb.append("> ⚙️ **System:** ").text(msg.content, trim = true).append("\n\n---\n\n")
+            }
+            else -> {
+                if (msg.content.isNotBlank()) {
+                    sb.text(msg.content, trim = true).append("\n\n---\n\n")
+                }
+            }
+        }
+    }
+
+    fun generateHtml(title: String, conversationId: String, messages: List<ChatMessage>, now: Date = Date()): String {
+        return buildString {
+            htmlHeader(this, title, conversationId, now)
+            for (msg in messages) htmlMessage(this, msg)
+            htmlFooter(this)
+        }
+    }
+
+    internal fun htmlHeader(sb: Appendable, title: String, conversationId: String, now: Date) {
+        val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(now)
+        val htmlTitle = escapeHtml(title.ifBlank { L.components.conversationExportHelper.antigravityChat })
+        val safeConvId = escapeHtml(conversationId)
+
+        sb.append("<!DOCTYPE html>\n")
+        sb.append("<html lang=\"en\">\n<head>\n")
+        sb.append("  <meta charset=\"UTF-8\">\n")
+        sb.append("  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:;\">\n")
+        sb.append("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
+        sb.append("  <title>").append(htmlTitle).append("</title>\n")
+        sb.append("  <style>\n")
+        sb.append("""
+    :root {
+      --bg: #0B0C10;
+      --card-bg: #141721;
+      --card-border: #232738;
+      --user-bg: #1C2030;
+      --user-border: #333952;
+      --accent-terracotta: #CC785C;
+      --accent-blue: #8AB4F8;
+      --text-main: #E2E8F0;
+      --text-muted: #94A3B8;
+      --tool-bg: #0E1017;
+      --code-bg: #08090C;
+      --badge-green: #10B981;
+      --badge-red: #EF4444;
+      --badge-amber: #F59E0B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      padding: 24px 16px 64px 16px;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    header {
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .meta-tag {
+      background: var(--card-bg);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--card-border);
+      font-family: monospace;
+    }
+    .chat-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .turn {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .turn-user {
+      align-items: flex-end;
+    }
+    .turn-assistant {
+      align-items: flex-start;
+    }
+    .bubble-user {
+      background: var(--user-bg);
+      border: 1px solid var(--user-border);
+      border-radius: 16px 16px 4px 16px;
+      padding: 14px 18px;
+      max-width: 85%;
+      color: #FFFFFF;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .bubble-assistant {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px 16px 16px 4px;
+      padding: 18px 20px;
+      width: 100%;
+      font-size: 0.95rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .role-badge.user-badge { color: var(--accent-terracotta); }
+    .role-badge.assistant-badge { color: var(--accent-blue); }
+    details.thinking-box {
+      background: rgba(138, 180, 248, 0.05);
+      border: 1px solid rgba(138, 180, 248, 0.18);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 0.88rem;
+      color: #CBD5E1;
+    }
+    details.thinking-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--accent-blue);
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .thinking-content {
+      margin-top: 10px;
+      white-space: pre-wrap;
+      font-family: monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #94A3B8;
+      border-top: 1px dashed rgba(138, 180, 248, 0.15);
+      padding-top: 8px;
+    }
+    details.tool-card {
+      background: var(--tool-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      margin: 10px 0;
+      font-size: 0.88rem;
+    }
+    details.tool-card summary {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .tool-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: monospace;
+    }
+    .tool-name { font-weight: 700; color: #FFFFFF; }
+    .tool-cmd {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      max-width: 480px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tool-badge {
+      font-size: 0.72rem;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+    .badge-success { background: rgba(16,185,129,0.15); color: var(--badge-green); }
+    .badge-failed { background: rgba(239,68,68,0.15); color: var(--badge-red); }
+    .tool-output {
+      margin-top: 10px;
+      background: var(--code-bg);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #A7F3D0;
+      max-height: 380px;
+      overflow-y: auto;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .rendered-content p { margin: 10px 0; }
+    .rendered-content h1, .rendered-content h2, .rendered-content h3 { margin: 16px 0 8px 0; color: #FFFFFF; }
+    .rendered-content ul, .rendered-content ol { margin: 8px 0 8px 24px; }
+    .rendered-content li { margin: 4px 0; }
+    .rendered-content pre {
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      margin: 12px 0;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.85rem;
+      color: #F8FAFC;
+    }
+    .rendered-content code:not(pre code) {
+      background: rgba(255,255,255,0.08);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.88em;
+      color: #FCA5A5;
+    }
+    .rendered-content table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 14px 0;
+      font-size: 0.88rem;
+    }
+    .rendered-content th, .rendered-content td {
+      border: 1px solid var(--card-border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+    .rendered-content th { background: rgba(255,255,255,0.04); font-weight: 600; color: #FFFFFF; }
+    .rendered-content blockquote {
+      border-left: 3px solid var(--accent-blue);
+      padding-left: 12px;
+      margin: 10px 0;
+      color: var(--text-muted);
+    }
+    .attachment-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(204, 120, 92, 0.15);
+      border: 1px solid rgba(204, 120, 92, 0.3);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin-bottom: 8px;
+      color: #FFD4C4;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>$htmlTitle</h1>
+      <div class="meta-bar">
+        <span>📅 Exported: <b>$dateStr</b></span>
+        <span class="meta-tag">ID: $safeConvId</span>
+      </div>
+    </header>
+
+    <div class="chat-flow">
+""")
+    }
+
+    internal fun htmlMessage(sb: Appendable, msg: ChatMessage) {
+        when (msg.role) {
+            MessageRole.USER -> {
+                sb.append("      <div class=\"turn turn-user\">\n")
+                sb.append("        <div class=\"role-badge user-badge\">👤 User</div>\n")
+                sb.append("        <div class=\"bubble-user\">\n")
+                if (msg.attachments.isNotEmpty()) {
+                    for (att in msg.attachments) {
+                        sb.append("          <div class=\"attachment-pill\">📎 ").text(att.name, html = true).append("</div>\n")
+                    }
+                }
+                sb.append("          ").text(msg.content, html = true, trim = true).append("\n")
+                sb.append("        </div>\n")
+                sb.append("      </div>\n")
+            }
+            MessageRole.ASSISTANT -> {
+                sb.append("      <div class=\"turn turn-assistant\">\n")
+                sb.append("        <div class=\"role-badge assistant-badge\">🤖 Assistant</div>\n")
+                sb.append("        <div class=\"bubble-assistant\">\n")
+
+                val thought = msg.thoughtText
+                if (!thought.isNullOrBlank()) {
+                    sb.append("          <details class=\"thinking-box\">\n")
+                    sb.append("            <summary>💭 Model Thinking</summary>\n")
+                    sb.append("            <div class=\"thinking-content\">").text(thought, html = true, trim = true).append("</div>\n")
+                    sb.append("          </details>\n")
+                }
+
+                if (msg.toolCalls.isNotEmpty()) {
+                    for (tc in msg.toolCalls) {
+                        renderHtmlToolCall(sb, tc)
+                    }
+                }
+
+                if (msg.content.isNotBlank()) {
+                    // The small Markdown renderer performs several whole-string regex replacements.
+                    // Keep large pasted logs verbatim, including line breaks, without those copies.
+                    if (msg.content.length > 128 * 1024) {
+                        sb.append("          <pre>").text(msg.content, html = true, trim = true).append("</pre>\n")
+                    } else {
+                        sb.append("          <div class=\"rendered-content\">").append(simpleMarkdownToHtml(msg.content.trim())).append("</div>\n")
+                    }
+                }
+
+                sb.append("        </div>\n")
+                sb.append("      </div>\n")
+            }
+            MessageRole.SYSTEM -> {
+                sb.append("      <div class=\"turn\">\n")
+                sb.append("        <div class=\"role-badge\">⚙️ System</div>\n")
+                sb.append("        <div class=\"bubble-assistant\" style=\"border-left: 3px solid #F59E0B;\">\n")
+                sb.append("          <div class=\"rendered-content\">").text(msg.content, html = true, trim = true).append("</div>\n")
+                sb.append("        </div>\n")
+                sb.append("      </div>\n")
+            }
+            else -> {
+                if (msg.content.isNotBlank()) {
+                    sb.append("      <div class=\"turn\">\n")
+                    sb.append("        <div class=\"bubble-assistant\">\n")
+                    sb.append("          <div class=\"rendered-content\">").text(msg.content, html = true, trim = true).append("</div>\n")
+                    sb.append("        </div>\n")
+                    sb.append("      </div>\n")
+                }
+            }
+        }
+    }
+
+    internal fun htmlFooter(sb: Appendable) {
+        sb.append("    </div>\n")
+        sb.append("  </div>\n")
+        sb.append("</body>\n")
+        sb.append("</html>\n")
+    }
+
+    private fun renderHtmlToolCall(sb: Appendable, tc: ToolCall) {
+        val isSuccess = tc.exitCode == 0 || (tc.exitCode == null && tc.status == "SUCCESS")
+        val badgeClass = if (isSuccess) "badge-success" else "badge-failed"
+        val badgeText = escapeHtml(if (tc.exitCode != null) "exit ${tc.exitCode}" else (tc.status.ifBlank { "DONE" }))
+
+        sb.append("          <details class=\"tool-card\">\n")
+        sb.append("            <summary>\n")
+        sb.append("              <div class=\"tool-header-left\">\n")
+        sb.append("                <span>🔧</span>\n")
+        sb.append("                <span class=\"tool-name\">").text(tc.name, html = true).append("</span>\n")
+        sb.append("                <span class=\"tool-cmd\">").text(tc.command, html = true).append("</span>\n")
+        sb.append("              </div>\n")
+        sb.append("              <span class=\"tool-badge ").append(badgeClass).append("\">").append(badgeText).append("</span>\n")
+        sb.append("            </summary>\n")
+        if (tc.output.isNotBlank()) {
+            sb.append("            <pre class=\"tool-output\">").text(tc.output, html = true, trim = true).append("</pre>\n")
+        }
+        sb.append("          </details>\n")
+    }
+
+    // Writer.append(CharSequence, start, end) can copy the selected range. Keep both that
+    // allocation and the UTF-8 encoder's input bounded, even for a single huge tool result.
+    private fun Appendable.text(
+        value: String, html: Boolean = false, trim: Boolean = false, inline: Boolean = false
+    ): Appendable {
+        var start = 0
+        var end = value.length
+        if (trim) {
+            while (start < end && value[start].isWhitespace()) start++
+            while (end > start && value[end - 1].isWhitespace()) end--
+        }
+        while (start < end) {
+            var limit = minOf(end, start + 8192)
+            if (limit < end && value[limit - 1].isHighSurrogate()) limit--
+            var from = start
+            if (html) for (i in start until limit) {
+                val entity = when (value[i]) {
+                    '&' -> "&amp;"
+                    '<' -> "&lt;"
+                    '>' -> "&gt;"
+                    '"' -> "&quot;"
+                    '\'' -> "&#39;"
+                    '`' -> if (inline) "\\`" else continue
+                    '\n' -> if (inline) " " else continue
+                    else -> continue
+                }
+                if (i > from) append(value, from, i)
+                append(entity)
+                from = i + 1
+            }
+            if (from < limit) append(value, from, limit)
+            start = limit
+        }
+        return this
+    }
+
+    fun escapeHtml(text: String): String {
+        return text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;")
+    }
+
+    fun escapeMdInline(text: String): String {
+        return text.replace("`", "\\`").replace("\n", " ")
+    }
+
+    fun simpleMarkdownToHtml(text: String): String {
+        var out = escapeHtml(text)
+
+        val codeBlockRegex = Regex("```([a-zA-Z0-9_.:/-]*)\\n([\\s\\S]*?)```")
+        out = codeBlockRegex.replace(out) { match ->
+            val lang = escapeHtml(match.groupValues[1])
+            val code = match.groupValues[2]
+            "<pre><code class=\"language-$lang\">$code</code></pre>"
+        }
+
+        out = Regex("`([^`]+)`").replace(out, "<code>$1</code>")
+        out = Regex("(?m)^### (.*?)$").replace(out, "<h3>$1</h3>")
+        out = Regex("(?m)^## (.*?)$").replace(out, "<h2>$1</h2>")
+        out = Regex("(?m)^# (.*?)$").replace(out, "<h1>$1</h1>")
+        out = Regex("\\*\\*([^*]+)\\*\\*").replace(out, "<b>$1</b>")
+        out = Regex("\\*([^*]+)\\*").replace(out, "<i>$1</i>")
+        out = Regex("(?m)^[-*] (.*?)$").replace(out, "<li>$1</li>")
+
+        val parts = out.split("<pre>", "</pre>")
+        val newParts = mutableListOf<String>()
+        for (i in parts.indices) {
+            if (i % 2 == 0) {
+                newParts.add(parts[i].replace("\n", "<br>\n"))
+            } else {
+                newParts.add("<pre>" + parts[i] + "</pre>")
+            }
+        }
+        return newParts.joinToString("")
+    }
+}

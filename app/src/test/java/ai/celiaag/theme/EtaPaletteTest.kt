@@ -18,7 +18,8 @@ internal class EtaPaletteTest(private val palette: Palette, private val accent: 
         )
         private val seeds = listOf(
             null, Color(0xFF4285F4), Color(0xFF7C4DFF), Color(0xFFE91E63), Color(0xFFEA4335),
-            Color(0xFFFF5722), Color(0xFFFBBC04), Color(0xFF34A853), Color(0xFF00BCD4)
+            Color(0xFFFF5722), Color(0xFFFBBC04), Color(0xFF34A853), Color(0xFF00BCD4),
+            Color(0xFF14705F), Color(0xFFC2415F), Color(0xFF2F74C0), Color(0xFFC98A1B)
         )
 
         @JvmStatic

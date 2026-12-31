@@ -22,8 +22,12 @@ import org.junit.Test
  */
 class CodexTranscriptTest {
 
-    private fun resource(name: String): String =
-        javaClass.classLoader!!.getResource("codex/$name")!!.readText()
+    /** The recordings come from a live account and aren't in the repository: without them these tests are skipped. */
+    private fun resource(name: String): String {
+        val file = javaClass.classLoader!!.getResource("codex/$name")
+        org.junit.Assume.assumeTrue("recorded Codex session not present", file != null)
+        return file!!.readText()
+    }
 
     private fun replay(t: CodexTranscript, file: String, skipLast: Int = 0) {
         val lines = resource(file).lines().filter { it.isNotBlank() }

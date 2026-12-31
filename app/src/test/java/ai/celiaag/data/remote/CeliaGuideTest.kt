@@ -27,7 +27,7 @@ class CeliaGuideTest {
         assertTrue(outgoing.contains("Read ~/guide/SKILL.md"))
         assertTrue(outgoing.contains("How do I use /compact?"))
         assertEquals(typed, PromptExpansion.collapse(outgoing))
-        assertEquals(listOf(2..9), PromptExpansion.commandRanges(typed))
+        assertEquals(listOf(2..7), PromptExpansion.commandRanges(typed))
         assertEquals("", CeliaGuide.question("/celia"))
         for (other in listOf("What is /celia", "/celia-test", "/celia/project", "x/celia", "/celia:other")) {
             assertNull(CeliaGuide.question(other))

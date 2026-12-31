@@ -1,0 +1,21 @@
+{
+  "version_code": 100,
+  "version_name": "1.0.0",
+  "min_supported_version_code": 1,
+  "changelog": [
+    "First release of Celia Agent",
+    "One-line message box that grows as you type",
+    "Context, permissions and effort icons beside the model name",
+    "Your messages use the full chat width",
+    "Jasmine, Rose, Sea and Amber colors",
+    "Faster page and step animations"
+  ],
+  "is_critical": false,
+  "published_at": "2026-12-31T20:09:07Z",
+  "assets": {
+    "Celia-Agent-v1.0.0.apk": {
+      "size": 26721521,
+      "sha256": "df974395debfdbfcc9a4a13647fccad6f0b869b7bc8f367b6b4f8962de0b7b21"
+    }
+  }
+}

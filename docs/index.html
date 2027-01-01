@@ -208,6 +208,26 @@
     .card h3 { margin: 0 0 6px; font-size: 16.5px; }
     .card p { margin: 0; font-size: 14px; color: var(--muted); }
 
+    /* Showcase screenshots */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .shot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: transform .18s ease, border-color .18s ease;
+    }
+    .shot-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+    .shot-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+    .shot-caption { padding: 14px 18px; }
+    .shot-caption h3 { margin: 0 0 4px; font-size: 15.5px; }
+    .shot-caption p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
     /* Footer */
     footer {
       border-top: 1px solid var(--border);
@@ -236,6 +256,7 @@
         <span>Celia Agent</span>
       </a>
       <nav class="nav-links">
+        <a href="#preview" data-i18n="navPreview">Preview</a>
         <a href="#features" data-i18n="navFeatures">Features</a>
         <a href="#pc" data-i18n="navPc">PC &amp; Browser</a>
         <a href="#sync" data-i18n="navSync">Connect Phone</a>
@@ -276,6 +297,29 @@
       </div>
     </section>
 
+    <section id="preview">
+      <div class="sec-head">
+        <h2 data-i18n="previewTitle">Designed for Android &amp; Desktop</h2>
+        <p data-i18n="previewSub">Calm Claude Code-style live progress motion, dynamic vendor model cards, and collapsible agent folders.</p>
+      </div>
+      <div class="showcase-grid">
+        <figure class="shot-card" style="margin:0;">
+          <img src="./screenshots/celia-android-showcase.jpg" alt="Celia Agent Android UI preview" loading="lazy" />
+          <figcaption class="shot-caption">
+            <h3 data-i18n="shotAndroidTitle">Celia Agent on Android</h3>
+            <p data-i18n="shotAndroidBody">Single-line pulsing star step pill, dynamic vendor-defined model cards, and collapsible My Agents folder.</p>
+          </figcaption>
+        </figure>
+        <figure class="shot-card" style="margin:0;">
+          <img src="./screenshots/celia-pc-showcase.jpg" alt="Celia Agent PC Browser IDE preview" loading="lazy" />
+          <figcaption class="shot-caption">
+            <h3 data-i18n="shotPcTitle">Celia Agent for PC</h3>
+            <p data-i18n="shotPcBody">Full browser IDE with Git file tree, Monaco editor, terminals, and real-time Connect Phone sync.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="pc">
       <div class="sec-head">
         <h2 data-i18n="pcTitle">Celia Agent for PC — Right in Your Browser</h2>
@@ -303,24 +347,24 @@
       </div>
       <div class="grid">
         <article class="card">
-          <div class="card-icon">✦</div>
-          <h3 data-i18n="f1Title">Official Colored Service Icons</h3>
-          <p data-i18n="f1Body">Instantly recognize which agent powers each chat across the history sidebar, agent switcher, and composer model pill.</p>
+          <div class="card-icon">✻</div>
+          <h3 data-i18n="f1Title">Claude Code Motion &amp; Calm Steps</h3>
+          <p data-i18n="f1Body">Single-line pulsing star status with smooth shimmer — raw tool details stay neatly tucked away until you tap to expand.</p>
         </article>
         <article class="card">
           <div class="card-icon">≡</div>
-          <h3 data-i18n="f2Title">Concise Model Cards</h3>
-          <p data-i18n="f2Body">Compact, readable model descriptions under 2 lines so every option stays clear without awkward clipping.</p>
+          <h3 data-i18n="f2Title">Dynamic Vendor Model Cards</h3>
+          <p data-i18n="f2Body">Every model carries its official vendor positioning and adapts automatically across new releases, paired with crisp agent taglines.</p>
         </article>
         <article class="card">
           <div class="card-icon">@</div>
-          <h3 data-i18n="f3Title">Custom Agents &amp; Mentions</h3>
-          <p data-i18n="f3Body">Create specialized agents with their own role, model, and skills, and summon multiple agents into the same conversation with @.</p>
+          <h3 data-i18n="f3Title">Collapsible My Agents &amp; Mentions</h3>
+          <p data-i18n="f3Body">Fold My Agents like project folders with fluid spring animations, and summon specialist agents together using @.</p>
         </article>
         <article class="card">
-          <div class="card-icon">⌘</div>
-          <h3 data-i18n="f4Title">Full Desktop Browser IDE</h3>
-          <p data-i18n="f4Body">File explorer with Git colors, diffs, Markdown preview, integrated terminals, and tabbed chats tailored for large screens.</p>
+          <div class="card-icon">⚡</div>
+          <h3 data-i18n="f4Title">Smart Project-Scoped Memory</h3>
+          <p data-i18n="f4Body">Task-aware token budgets keep global memory for light preferences while each project automatically loads its own dedicated memory.</p>
         </article>
         <article class="card" id="sync">
           <div class="card-icon">⇄</div>
@@ -354,39 +398,51 @@
     };
     const T = {
       en: {
-        navFeatures: 'Features', navPc: 'PC & Browser', navSync: 'Connect Phone',
+        navPreview: 'Preview', navFeatures: 'Features', navPc: 'PC & Browser', navSync: 'Connect Phone',
         badge: 'v1.0.0 · Android + macOS / Windows / Linux',
         heroTitle: 'One workspace for every coding agent — on your phone and PC.',
         heroSub: 'Chat, edit code, manage Git, and run a real terminal with Antigravity, Claude Code, Codex, OpenCode, and DeepSeek. Local-first, open source, and synced live between phone and desktop.',
         ctaAndroid: 'Download Android APK', ctaPc: 'Install on Mac / Windows', ctaPcRepo: 'PC Repository',
+        previewTitle: 'Designed for Android & Desktop',
+        previewSub: 'Calm Claude Code-style live progress motion, dynamic vendor model cards, and collapsible agent folders.',
+        shotAndroidTitle: 'Celia Agent on Android',
+        shotAndroidBody: 'Single-line pulsing star step pill, dynamic vendor-defined model cards, and collapsible My Agents folder.',
+        shotPcTitle: 'Celia Agent for PC',
+        shotPcBody: 'Full browser IDE with Git file tree, Monaco editor, terminals, and real-time Connect Phone sync.',
         pcTitle: 'Celia Agent for PC — Right in Your Browser',
         pcSub: 'Launch from your terminal with one command. Opens a full desktop layout with files, Git diffs, Monaco editor, terminals, and side-by-side chat tabs.',
         copy: 'Copy', copied: 'Copied!',
         pcNote: 'Requires Node.js 20+. After installing, run <code>celia</code> inside any project folder (stop with <code>celia --stop</code>, update with <code>celia --update</code>).',
         featTitle: 'Built for Speed & Clarity', featSub: 'All Celia Agent refinements shared across Android and PC.',
-        f1Title: 'Official Colored Service Icons', f1Body: 'Instantly recognize which agent powers each chat across the history sidebar, agent switcher, and composer model pill.',
-        f2Title: 'Concise Model Cards', f2Body: 'Compact, readable model descriptions under 2 lines so every option stays clear without awkward clipping.',
-        f3Title: 'Custom Agents & Mentions', f3Body: 'Create specialized agents with their own role, model, and skills, and summon multiple agents into the same conversation with @.',
-        f4Title: 'Full Desktop Browser IDE', f4Body: 'File explorer with Git colors, diffs, Markdown preview, integrated terminals, and tabbed chats tailored for large screens.',
+        f1Title: 'Claude Code Motion & Calm Steps', f1Body: 'Single-line pulsing star status with smooth shimmer — raw tool details stay neatly tucked away until you tap to expand.',
+        f2Title: 'Dynamic Vendor Model Cards', f2Body: 'Every model carries its official vendor positioning and adapts automatically across new releases, paired with crisp agent taglines.',
+        f3Title: 'Collapsible My Agents & Mentions', f3Body: 'Fold My Agents like project folders with fluid spring animations, and summon specialist agents together using @.',
+        f4Title: 'Smart Project-Scoped Memory', f4Body: 'Task-aware token budgets keep global memory for light preferences while each project automatically loads its own dedicated memory.',
         f5Title: 'Live Connect Phone', f5Body: 'Link your Android app to your PC bridge to share the exact same chats, files, and running agents in real time.',
         f6Title: '100% Local-First Privacy', f6Body: 'No bundled personal accounts, API keys, or cloud lock-in. All credentials, memory, and settings stay strictly on your own device.',
         footerNote: 'Celia Agent · GPL-3.0 Open Source · Forked from AntiGem'
       },
       ar: {
-        navFeatures: 'المميزات', navPc: 'الكمبيوتر والمتصفح', navSync: 'ربط الموبايل',
+        navPreview: 'معاينة', navFeatures: 'المميزات', navPc: 'الكمبيوتر والمتصفح', navSync: 'ربط الموبايل',
         badge: 'الإصدار v1.0.0 · أندرويد + ماك / ويندوز / لينكس',
         heroTitle: 'مساحة عمل واحدة لكل وكلاء البرمجة — على الموبايل والكمبيوتر.',
         heroSub: 'محادثة، محرر كود، Git، وتيرمنال حقيقي مع Antigravity وClaude Code وCodex وOpenCode وDeepSeek. مفتوح المصدر، يعمل محليًا، ومتزامن لحظيًا بين الموبايل والكمبيوتر.',
         ctaAndroid: 'تحميل نسخة أندرويد (APK)', ctaPc: 'تثبيت على ماك / ويندوز', ctaPcRepo: 'مستودع الكمبيوتر',
+        previewTitle: 'مصمم للأندرويد والكمبيوتر',
+        previewSub: 'حركة خطوات هادئة بأسلوب Claude Code، بطاقات موديلات ديناميكية بتعريف الشركات، وطيّ سلس لقسم وكلائي.',
+        shotAndroidTitle: 'Celia Agent على أندرويد',
+        shotAndroidBody: 'شريط خطوات بسطر واحد ونجمة نابضة، وصف ديناميكي لكل موديل، وإمكانية طيّ قسم وكلائي كفولدر.',
+        shotPcTitle: 'Celia Agent للكمبيوتر',
+        shotPcBody: 'بيئة تطوير كاملة في المتصفح مع شجرة ملفات بألوان Git ومحرر Monaco وتيرمنال ومزامنة لحظية مع الموبايل.',
         pcTitle: 'Celia Agent للكمبيوتر — مباشرة من المتصفح',
         pcSub: 'شغّله من التيرمنال بأمر واحد ليفتح واجهة متكاملة لشاشة الكمبيوتر مع الملفات وGit والمحرر والتيرمنال وتابات المحادثات.',
         copy: 'نسخ', copied: 'تم النسخ!',
         pcNote: 'يحتاج Node.js 20+. بعد التثبيت اكتب <code>celia</code> داخل أي مجلد مشروع (وللإيقاف <code>celia --stop</code> والتحديث <code>celia --update</code>).',
         featTitle: 'مصمم للسرعة والوضوح', featSub: 'كل تحسينات Celia Agent متاحة على أندرويد والكمبيوتر.',
-        f1Title: 'أيقونات الخدمات الرسمية الملونة', f1Body: 'تعرّف فورًا على الخدمة المشغّلة لكل محادثة في القائمة الجانبية ومبدّل الوكلاء ومربع اختيار الموديل.',
-        f2Title: 'وصف مختصر وواضح للموديلات', f2Body: 'وصف قصير في أقل من سطرين ليظهر كاملًا وبوضوح بدون قص مزعج.',
-        f3Title: 'وكلاء مخصصون واستدعاء بـ @', f3Body: 'أنشئ وكلاء بأسماء وأدوار ومهارات مخصصة واستدعِ أكثر من وكيل داخل نفس المحادثة.',
-        f4Title: 'بيئة عمل متكاملة في المتصفح', f4Body: 'متصفح ملفات بألوان Git ومقارنة تعديلات ومعاينة Markdown وتيرمنال مدمج ومحادثات في تبويبات.',
+        f1Title: 'موشن Claude Code للخطوات الخلفية', f1Body: 'سطر واحد هادئ بنجمة نابضة ولمعان سلس بدون إظهار تفاصيل الأدوات الخام إلا عند الضغط لفتحها.',
+        f2Title: 'وصف ديناميكي للموديلات والوكلاء', f2Body: 'كل موديل يحمل تعريف شركته الرسمي ويتكيف تلقائيًا مع التحديثات الجديدة، مع وصف مختصر وذكي لكل وكيل.',
+        f3Title: 'طيّ وكلائي كفولدر واستدعاء بـ @', f3Body: 'اطوِ قسم وكلائي مثل فولدرات المشاريع بترانزيشن سلس، واستدعِ أكثر من وكيل داخل نفس المحادثة.',
+        f4Title: 'ذاكرة ذكية وتوفير توكنز حسب المهمة', f4Body: 'الذاكرة العامة للتفضيلات البسيطة فقط، بينما يحمل كل مشروع ذاكرته الخاصة تلقائيًا لتقليل استهلاك التوكنز.',
         f5Title: 'ربط لحظي مع الموبايل (Connect Phone)', f5Body: 'اربط تطبيق Celia Agent على أندرويد بالكمبيوتر لتشارك نفس المحادثات والملفات والوكلاء لحظيًا.',
         f6Title: 'خصوصية محلية 100%', f6Body: 'بدون أي حسابات شخصية أو مفاتيح API أو إعدادات خاصة مدمجة؛ كل بياناتك وجلساتك تبقى على جهازك فقط.',
         footerNote: 'Celia Agent · مفتوح المصدر (GPL-3.0) · مبني على AntiGem'

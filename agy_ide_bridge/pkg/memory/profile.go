@@ -605,26 +605,32 @@ func topDomainNames(domains map[string]int, limit int) []string {
 
 // ProfileContextSection builds the compact adaptive personalization block injected into /api/memory/context.
 func (m *Manager) ProfileContextSection() string {
+	return m.ProfileContextSectionCompact(false)
+}
+
+// ProfileContextSectionCompact trims coaching prose & skill recommendations for quick tasks to save tokens.
+func (m *Manager) ProfileContextSectionCompact(compact bool) string {
 	profileMu.Lock()
 	p := m.loadProfileLocked()
 	profileMu.Unlock()
 	if !p.Enabled {
 		return ""
 	}
-	domains := topDomainNames(p.Domains, 5)
 	var b strings.Builder
-	b.WriteString("\n### Adaptive User Profile & Coaching\n")
-	fmt.Fprintf(&b, "- Experience level: %s | Coaching style: %s\n", p.SkillLevel, p.CoachingMode)
-	if len(domains) > 0 {
-		fmt.Fprintf(&b, "- Frequent domains: %s\n", strings.Join(domains, ", "))
-	}
+	b.WriteString("\n### User Profile\n")
+	fmt.Fprintf(&b, "- Level: %s | Style: %s\n", p.SkillLevel, p.CoachingMode)
 	if len(p.Preferences) > 0 {
 		fmt.Fprintf(&b, "- Preferences: %s\n", strings.Join(p.Preferences, "; "))
 	}
+	if compact {
+		return b.String()
+	}
+	domains := topDomainNames(p.Domains, 4)
+	if len(domains) > 0 {
+		fmt.Fprintf(&b, "- Domains: %s\n", strings.Join(domains, ", "))
+	}
 	if p.SkillLevel == "beginner" || p.CoachingMode == "guided" {
-		b.WriteString("- Guidance: Explain steps simply without heavy jargon, offer a recommended default when choices exist, and proactively suggest 1–2 practical improvements after completing tasks.\n")
-	} else if p.CoachingMode == "auto" {
-		b.WriteString("- Guidance: Adapt explanations to the user's comfort level and proactively suggest useful improvements or workflows when relevant.\n")
+		b.WriteString("- Guidance: Explain simply, suggest a recommended default, and offer 1–2 practical next improvements.\n")
 	}
 	var topRecs []string
 	for _, r := range p.Recommendations {
@@ -636,7 +642,7 @@ func (m *Manager) ProfileContextSection() string {
 		}
 	}
 	if len(topRecs) > 0 {
-		fmt.Fprintf(&b, "- Helpful skills you may recommend installing (Settings → Agent Memory) when they fit the user's task: %s\n", strings.Join(topRecs, "; "))
+		fmt.Fprintf(&b, "- Relevant skills (Settings → Agent Memory): %s\n", strings.Join(topRecs, "; "))
 	}
 	return b.String()
 }

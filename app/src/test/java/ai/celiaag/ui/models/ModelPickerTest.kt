@@ -116,8 +116,26 @@ class ModelPickerTest {
             baseName = "GPT-5 Codex",
             description = "Latest frontier agentic coding model with strong multi-step reasoning and repository tool use."
         )
-        assertTrue(modelCardDescription(longCodex, arabic = false).length <= 34)
-        assertTrue(modelCardDescription(longCodex, arabic = true).length <= 34)
+        assertTrue(modelCardDescription(longCodex, arabic = false).length <= 64)
+        assertTrue(modelCardDescription(longCodex, arabic = false).startsWith("Latest frontier agentic coding"))
+
+        val codexWithoutApiDesc = AiModel(
+            id = "gpt-5.4-codex",
+            displayName = "GPT-5.4 Codex",
+            baseName = "OpenAI",
+            description = "OpenAI · 200k context"
+        )
+        assertTrue(modelCardDescription(codexWithoutApiDesc, arabic = false).contains("OpenAI", ignoreCase = true))
+        assertTrue(modelCardDescription(codexWithoutApiDesc, arabic = true).contains("OpenAI"))
+
+        val futureOpus = AiModel(
+            id = "claude-opus-5-0",
+            displayName = "Claude Opus 5",
+            baseName = "Claude Opus 5",
+            description = "Anthropic Claude via Antigravity"
+        )
+        assertTrue(modelCardDescription(futureOpus, arabic = false).contains("complex reasoning", ignoreCase = true))
+        assertTrue(modelCardDescription(futureOpus, arabic = true).contains("التفكير المعقد"))
 
         val longUnknown = AiModel(
             id = "custom-model-v1",

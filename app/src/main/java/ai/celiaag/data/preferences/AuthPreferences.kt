@@ -1211,7 +1211,7 @@ class AuthPreferences(private val context: Context) {
     }
 
     /** Group Agent Steps → Fold after: 0 and 1 fold even a single step. The default is 2. */
-    val groupStepsMin: Flow<Int> = context.dataStore.data.map { (it[GROUP_STEPS_MIN] ?: 2).coerceIn(0, 10) }
+    val groupStepsMin: Flow<Int> = context.dataStore.data.map { (it[GROUP_STEPS_MIN] ?: 1).coerceIn(0, 10) }
 
     fun getGroupStepsMinSync(): Int = syncPrefs.getInt("group_steps_min", 2).coerceIn(0, 10)
 

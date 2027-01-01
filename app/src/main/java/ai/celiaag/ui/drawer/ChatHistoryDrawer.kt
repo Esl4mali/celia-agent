@@ -15,7 +15,10 @@ import ai.celiaag.data.teams.ChatKind
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.ui.components.rememberBouncyLazyScroll
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -663,6 +666,13 @@ internal fun ChatHistoryDrawer(
             userScrollEnabled = bounce.userScrollEnabled, overscrollEffect = bounce.overscrollEffect
         ) {
             items(rows, key = { it.key }, contentType = { it.javaClass }) { row ->
+                val rowModifier = if (row === HistoryRow.Controls) Modifier
+                else Modifier.animateItem(
+                    fadeInSpec = tween(180),
+                    placementSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+                    fadeOutSpec = tween(140)
+                )
+                Box(rowModifier) {
                 when (row) {
                     HistoryRow.Controls -> Column(Modifier.fillMaxWidth()) {
                         HistoryShortcuts(accounts, pcButton)
@@ -787,6 +797,7 @@ internal fun ChatHistoryDrawer(
                         )
                     }
                 }
+                }
             }
             if (showStatusRow) item(key = "history_status") {
                 when {
@@ -843,8 +854,19 @@ internal fun HistorySection(
         Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = ChatType.section, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (group != null) Text(group.count.toString(), style = ChatType.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (expandable) Icon(if (group?.expanded == true) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (expandable) {
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (group?.expanded == true) 180f else 0f,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+                label = "history_section_chevron"
+            )
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                null,
+                Modifier.size(16.dp).rotate(chevronRotation),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -1083,10 +1105,15 @@ private fun ChatHistoryItemRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(row.children.toString(), style = ChatType.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val subChevronRotation by animateFloatAsState(
+                        targetValue = if (row.expanded) 180f else 0f,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+                        label = "subagent_chevron"
+                    )
                     Icon(
-                        if (row.expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        Icons.Default.KeyboardArrowDown,
                         if (row.expanded) L.drawer.chatHistoryDrawer.collapseSubagents else L.drawer.chatHistoryDrawer.expandSubagents,
-                        Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        Modifier.size(16.dp).rotate(subChevronRotation), tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

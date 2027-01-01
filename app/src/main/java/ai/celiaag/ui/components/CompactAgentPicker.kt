@@ -2,10 +2,15 @@ package ai.celiaag.ui.components
 
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.i18n.L
+import ai.celiaag.i18n.LanguageManager
 import ai.celiaag.ui.jarvis.Cyan
 import ai.celiaag.ui.jarvis.JarvisBotIcon
 import ai.celiaag.ui.teams.TeamsAccent
 import ai.celiaag.ui.teams.TeamsEmblemIcon
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,14 +56,22 @@ private class AgentChoice(
     val pick: () -> Unit
 )
 
-internal fun AgentKind.pickerDescription(): String = when (this) {
-    AgentKind.AGY -> L.agents.setupUi.googlesCodingAgentThroughTheAgy
-    AgentKind.CLAUDE -> L.agents.setupUi.anthropicsClaudeCodeCliOnThis
-    AgentKind.OPENCODE -> L.agents.setupUi.openSourceCodingAgent200Providers
-    AgentKind.CODEX -> L.agents.setupUi.openaisCodexCliOnThisDevice
-    AgentKind.DSH -> L.agents.setupUi.deepseeksCodingAgentAnyProviderOr
-    AgentKind.LOCAL -> L.agents.setupUi.chatWithAModelThatRuns
+internal fun AgentKind.pickerDescription(
+    arabic: Boolean = LanguageManager.currentId.contains("ar", ignoreCase = true)
+): String = when (this) {
+    AgentKind.AGY -> if (arabic) "نماذج Gemini وClaude بخطة Google" else "Gemini & Claude · Google plan"
+    AgentKind.CLAUDE -> if (arabic) "وكيل Anthropic للبرمجة المتقدمة" else "Anthropic's agentic coding CLI"
+    AgentKind.OPENCODE -> if (arabic) "مفتوح المصدر · +200 مزود ونماذج مجانية" else "Open-source · 200+ providers & free"
+    AgentKind.CODEX -> if (arabic) "وكيل OpenAI للبرمجة المستقلة" else "OpenAI's autonomous coding agent"
+    AgentKind.DSH -> if (arabic) "وكيل DeepSeek · أي مزود أو API" else "DeepSeek agent · any API endpoint"
+    AgentKind.LOCAL -> if (arabic) "نماذج محلية على الهاتف بدون إنترنت" else "Offline on-device GPU models"
 }
+
+private fun jarvisPickerDescription(arabic: Boolean = LanguageManager.currentId.contains("ar", ignoreCase = true)): String =
+    if (arabic) "تحكم صوتي ذكي بالتطبيق بالكامل" else "Hands-free voice command center"
+
+private fun teamsPickerDescription(arabic: Boolean = LanguageManager.currentId.contains("ar", ignoreCase = true)): String =
+    if (arabic) "فريق وكلاء بأدوار وذاكرة مستقلة" else "AI colleagues with roles & memory"
 
 @Composable
 internal fun CompactAgentPicker(
@@ -90,7 +103,7 @@ internal fun CompactAgentPicker(
             add(AgentChoice(
                 id = "jarvis",
                 name = L.common.jarvis,
-                description = L.settings.dialog.handsFreeVoiceControlOfThe,
+                description = jarvisPickerDescription(),
                 accent = Cyan,
                 active = false,
                 logo = { JarvisBotIcon(it.dp, Cyan) },
@@ -101,7 +114,7 @@ internal fun CompactAgentPicker(
             add(AgentChoice(
                 id = "teams",
                 name = L.common.teams,
-                description = L.teams.homeLists.membersAreAiColleaguesEachHas,
+                description = teamsPickerDescription(),
                 accent = TeamsAccent,
                 active = teamsSelected,
                 logo = { TeamsEmblemIcon(it.dp, TeamsAccent) },
@@ -240,7 +253,9 @@ internal fun CompactAgentPickerSample(agent: AgentKind) {
 @Composable
 private fun AgentPickerLabel(current: AgentChoice, canSwitch: Boolean, modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+        modifier
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f))
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -260,13 +275,23 @@ private fun AgentPickerOption(choice: AgentChoice, checked: Boolean, onClick: ()
     val colors = MaterialTheme.colorScheme
     val requester = remember { BringIntoViewRequester() }
     LaunchedEffect(choice.active) { if (choice.active) requester.bringIntoView() }
+    val containerColor by animateColorAsState(
+        targetValue = if (checked) choice.accent.copy(alpha = 0.13f) else colors.surfaceContainerHigh.copy(alpha = 0.55f),
+        animationSpec = tween(180),
+        label = "agent_opt_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) choice.accent.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f),
+        animationSpec = tween(180),
+        label = "agent_opt_border"
+    )
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(13.dp),
-        color = if (checked) choice.accent.copy(alpha = 0.13f) else colors.surfaceContainerHigh.copy(alpha = 0.55f),
+        color = containerColor,
         border = BorderStroke(
             width = if (checked) 1.2.dp else 0.75.dp,
-            color = if (checked) choice.accent.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f)
+            color = borderColor
         ),
         modifier = Modifier
             .fillMaxWidth()

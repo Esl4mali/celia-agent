@@ -222,6 +222,39 @@ func TestContext(t *testing.T) {
 	}
 }
 
+func TestSmartProjectAndGlobalScoping(t *testing.T) {
+	m, project := setup(t)
+	save := func(scope, proj, mode, file, desc, text string) {
+		t.Helper()
+		if _, err := m.Save(SaveRequest{File: file, Scope: scope, Project: proj, Mode: mode, Description: desc, Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("global", "", "always", "reply-style", "Short Arabic replies", "Keep replies short.")
+	save("global", "", "passive", "other-app-audit", "Unrelated app audit notes", "RitalAI release notes.")
+	save("global", "", "passive", "backup-guide", "Backup & restore config", "How to backup agent config.")
+	save("project", project, "passive", "arch", "Celia architecture", "Kotlin Compose + Go bridge.")
+
+	// Inside a project: project memory is included, unrelated global passive memory is skipped,
+	// and matching global passive memory is included.
+	res := m.Context(ContextRequest{Project: project, Message: "fix a small typo"})
+	if !strings.Contains(res.Text, "arch.md") {
+		t.Fatalf("expected active project memory to be listed:\n%s", res.Text)
+	}
+	if strings.Contains(res.Text, "other-app-audit.md") {
+		t.Fatalf("unrelated global passive memory should not be dumped into project context:\n%s", res.Text)
+	}
+	if strings.Contains(res.Text, "backup-guide.md") {
+		t.Fatalf("non-matching global passive memory should stay out:\n%s", res.Text)
+	}
+
+	// When the user explicitly asks about backup, the matching global memory surfaces.
+	resMatch := m.Context(ContextRequest{Project: project, Message: "how do I backup config?"})
+	if !strings.Contains(resMatch.Text, "backup-guide.md") {
+		t.Fatalf("expected matching global passive memory to surface:\n%s", resMatch.Text)
+	}
+}
+
 func TestCleanText(t *testing.T) {
 	long := tick + "kotlin\n" + strings.Repeat("val x = 1\n", 20) + tick
 	short := tick + "sh\nls\n" + tick

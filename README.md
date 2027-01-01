@@ -15,13 +15,19 @@
 
 ---
 
+## Preview
+
+| Android App | PC Browser IDE |
+| :---: | :---: |
+| ![Celia Agent Android](docs/screenshots/celia-android-showcase.jpg) | ![Celia Agent PC](docs/screenshots/celia-pc-showcase.jpg) |
+
 ## Highlights & Celia Additions
 
 - **Multi-agent workspace**: Run Antigravity (AGY), Claude Code, Codex, OpenCode, DeepSeek, and Local LLMs in one app.
-- **Official colored service icons**: Instant visual identification of each chat's provider in the history drawer, agent picker, and composer model pill.
-- **Concise model cards**: Model descriptions fit cleanly under 2 lines so every option is readable at a glance.
-- **Custom agents & `@` mentions**: Create agents with custom names, roles, models, and skills, and summon them together in the same chat.
-- **Refined modern UI**: One-line expanding message box, inline context/permissions/effort controls, full-width messages, and Jasmine, Rose, Sea & Amber themes.
+- **Claude Code motion & calm steps**: Single-line pulsing star (`· ✢ * ✶ ✻ ✽`) with smooth shimmer — raw tool calls stay folded until you tap to expand.
+- **Dynamic vendor model cards & crisp agent taglines**: Every model shows its official vendor positioning (automatically adapting to new versions) alongside concise, smart agent descriptions.
+- **Collapsible My Agents & fluid transitions**: Fold `My Agents` just like project folders with smooth spring animations across the drawer, pickers, and lists.
+- **Smart task-aware memory & token budgets**: Global memory stays light for simple preferences, while each project automatically loads its own dedicated memory to save context tokens.
 - **Live ecosystem**: Browse and install trending skills, MCP servers, and plugins directly from GitHub.
 - **Desktop companion ([Celia Agent for PC](https://github.com/Esl4mali/celia-agent-pc))**: Run `celia` from your Mac, Windows, or Linux terminal to open the desktop browser workspace and sync live via **Connect Phone**.
 

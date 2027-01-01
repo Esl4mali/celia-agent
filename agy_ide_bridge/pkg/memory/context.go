@@ -9,9 +9,12 @@ import (
 )
 
 const (
-	defaultLimit  = 5
-	maxLimit      = 50
-	maxAlwaysText = 3000 // characters of "always" memories put in full; the rest are listed as files
+	defaultLimit        = 5
+	quickTaskLimit      = 3
+	maxLimit            = 50
+	maxAlwaysText       = 2000 // characters of "always" memories put in full; the rest are listed as files
+	quickAlwaysText     = 1200 // tighter cap for short/quick tasks
+	maxGlobalAlwaysText = 900  // keep global preferences concise; reserve room for project-scoped context
 )
 
 // ContextRequest asks for the memory text of a chat's first message.
@@ -35,12 +38,21 @@ type ContextResult struct {
 func (m *Manager) Context(req ContextRequest) ContextResult {
 	project := normPath(req.Project)
 	dir := projectDir(project)
+	quick := isQuickTask(req.Message)
 	limit := req.Limit
 	if limit <= 0 {
-		limit = defaultLimit
+		if quick {
+			limit = quickTaskLimit
+		} else {
+			limit = defaultLimit
+		}
 	}
 	if limit > maxLimit {
 		limit = maxLimit
+	}
+	alwaysBudget := maxAlwaysText
+	if quick {
+		alwaysBudget = quickAlwaysText
 	}
 
 	m.mu.Lock()
@@ -58,14 +70,14 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 			passive = append(passive, mem)
 		}
 	}
-	// "always": global ones first, then this project's, newest first in each
+	// "always": project-specific first (when inside a project), then global preferences, newest first in each
 	sort.SliceStable(always, func(i, j int) bool {
 		if always[i].Scope != always[j].Scope {
-			return always[i].Scope == ScopeGlobal
+			return always[i].Scope == ScopeProject
 		}
 		return always[i].Updated > always[j].Updated
 	})
-	ranked := rank(passive, req.Message)
+	ranked := rankForProject(passive, req.Message, dir != "")
 	listed := ranked
 	if len(listed) > limit {
 		listed = listed[:limit]
@@ -77,21 +89,29 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	b.WriteString("[Celia agent memory: shared across chats; not written by user.]\n\n")
 	b.WriteString("## Agent memory\n")
 	if dir != "" {
-		fmt.Fprintf(&b, "Markdown files in %s/ (global/, projects/%s/). Read only when relevant; never edit directly—use a memory block.\n", root, dir)
+		fmt.Fprintf(&b, "Markdown files in %s/ (global/ = simple preferences, projects/%s/ = this project's memory). Read only when relevant; never edit directly—use a memory block.\n", root, dir)
 	} else {
-		fmt.Fprintf(&b, "Markdown files in %s/ (global/ only). Read only when relevant; never edit directly—use a memory block.\n", root)
+		fmt.Fprintf(&b, "Markdown files in %s/ (global/ = simple preferences). Read only when relevant; never edit directly—use a memory block.\n", root)
 	}
 
 	if len(always) > 0 {
 		b.WriteString("\n### Always apply\n")
 		used := 0
+		globalUsed := 0
 		var overflow []*Memory
 		for _, mem := range always {
-			if used+len(mem.Text) > maxAlwaysText && used > 0 {
+			if mem.Scope == ScopeGlobal && globalUsed+len(mem.Text) > maxGlobalAlwaysText && globalUsed > 0 {
+				overflow = append(overflow, mem)
+				continue
+			}
+			if used+len(mem.Text) > alwaysBudget && used > 0 {
 				overflow = append(overflow, mem)
 				continue
 			}
 			used += len(mem.Text)
+			if mem.Scope == ScopeGlobal {
+				globalUsed += len(mem.Text)
+			}
 			fmt.Fprintf(&b, "**%s**\n%s\n\n", mem.ID, mem.Text)
 			res.Always++
 		}
@@ -105,7 +125,11 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	}
 
 	if len(listed) > 0 {
-		b.WriteString("\n### Possibly relevant (open a file if it fits the user's request)\n")
+		if dir != "" {
+			b.WriteString("\n### Project & relevant memory (open a file only if needed)\n")
+		} else {
+			b.WriteString("\n### Possibly relevant (open a file if it fits the user's request)\n")
+		}
 		for _, mem := range listed {
 			fmt.Fprintf(&b, "- %s: %s (%s)\n", mem.ID, oneLine(mem.Description), day(mem.Updated))
 		}
@@ -123,16 +147,15 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 			hdir = noProjectDir
 		}
 		b.WriteString("\n### Past chats\n")
-		fmt.Fprintf(&b, "In %s/history/ (this project's is %s/, with INDEX.md). Check only when needed; search this project first, or search all of history/ if broader. Verify against code.\n", root, hdir)
+		fmt.Fprintf(&b, "In %s/history/ (this project's is %s/, with INDEX.md). Check only when needed; search this project first.\n", root, hdir)
 	}
 
 	b.WriteString("\n### Saving a memory\n")
-	b.WriteString("Save only durable facts not in code/git (preferences, decisions+reason, unfinished work). Add:\n")
+	b.WriteString("Keep `scope: global` for short general preferences only; save project facts/decisions with `scope: project`. Add:\n")
 	b.WriteString("```" + BlockLang + "\nfile: name.md\nmode: passive\nscope: " + map[bool]string{true: "project", false: "global"}[dir != ""] + "\ndescription: one line\n---\nFact.\n```\n")
 	b.WriteString("- `mode`: `always` (every chat) or `passive` (listed when relevant). Delete: `file` + `delete: true`.\n")
-	b.WriteString("- Update existing filename instead of duplicating (read file first before replacing). Use absolute dates; check code before relying.\n")
-	b.WriteString("- \"Remember…\"=save, \"Forget…\"=delete. A missing memory from past chats was removed on purpose—do not re-save unless asked.")
-	if prof := m.ProfileContextSection(); prof != "" {
+	b.WriteString("- Update existing filename instead of duplicating (read first). \"Remember…\"=save, \"Forget…\"=delete.")
+	if prof := m.ProfileContextSectionCompact(quick); prof != "" {
 		b.WriteString("\n")
 		b.WriteString(prof)
 	}
@@ -140,9 +163,30 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	return res
 }
 
-// rank orders memories for a message: word matches first (in the name or description count more than in the text),
-// this project's before global ones, then the newest.
-func rank(list []*Memory, message string) []*Memory {
+// isQuickTask detects short, straightforward prompts so we spend fewer context tokens on them.
+func isQuickTask(message string) bool {
+	msg := strings.TrimSpace(message)
+	if msg == "" {
+		return false
+	}
+	if len([]rune(msg)) > 90 {
+		return false
+	}
+	lower := strings.ToLower(msg)
+	for _, kw := range []string{
+		"refactor", "architect", "design", "migrate", "debug", "audit", "release", "deploy", "review", "plan", "build",
+		"مراجعة", "تحديث", "بناء", "ارفع", "نشر", "إصدار", "خطة", "تصميم", "تحسين", "إعادة",
+	} {
+		if strings.Contains(lower, kw) {
+			return false
+		}
+	}
+	return len(tokens(msg)) <= 6
+}
+
+// rankForProject orders memories for a message. Inside a project, unrelated global passive memories
+// (zero word match) are skipped so each project stays focused on its own memory and saves tokens.
+func rankForProject(list []*Memory, message string, inProject bool) []*Memory {
 	words := tokens(message)
 	type scored struct {
 		mem   *Memory
@@ -162,6 +206,9 @@ func rank(list []*Memory, message string) []*Memory {
 				}
 			}
 		}
+		if inProject && mem.Scope == ScopeGlobal && s == 0 {
+			continue
+		}
 		out = append(out, scored{mem, s})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -179,6 +226,12 @@ func rank(list []*Memory, message string) []*Memory {
 		res[i] = s.mem
 	}
 	return res
+}
+
+// rank orders memories for a message: word matches first (in the name or description count more than in the text),
+// this project's before global ones, then the newest.
+func rank(list []*Memory, message string) []*Memory {
+	return rankForProject(list, message, false)
 }
 
 // tokens: the distinct words of 3+ letters, lower case, without common words, roughly stemmed.

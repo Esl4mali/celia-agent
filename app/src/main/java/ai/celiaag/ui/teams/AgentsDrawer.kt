@@ -9,6 +9,9 @@ import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
 import ai.celiaag.ui.components.readableTint
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -32,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
@@ -51,12 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,58 +106,111 @@ internal fun filterMentionCandidates(
     return starts + contains
 }
 
-/** The user's agents (Teams members) in the sidebar as descriptive cards, with the selected agent's chats below it. */
+/** The user's agents (Teams members) in the sidebar as a collapsible folder of cards, with the selected agent's chats below it. */
 @Composable
 internal fun AgentsDrawerSection(currentChatId: String?, actions: AgentsDrawerActions) {
     val members by TeamCore.members.collectAsState()
     val version by TeamCore.version.collectAsState()
+    var sectionExpanded by rememberSaveable { mutableStateOf(true) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
     val activeOwnerId = remember(currentChatId, version) {
         if (TeamCore.attached) TeamCore.memberOfChat(currentChatId)?.id else null
     }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (sectionExpanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+        label = "agents_section_chevron"
+    )
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                L.teams.drawer.myAgents,
-                Modifier.weight(1f).semantics { heading() },
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurfaceVariant
-            )
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .semantics {
+                        heading()
+                        stateDescription = if (sectionExpanded) L.components.a11y.expanded else L.components.a11y.collapsed
+                    }
+                    .clickable(role = Role.Button) { sectionExpanded = !sectionExpanded }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    L.teams.drawer.myAgents,
+                    Modifier.weight(1f, fill = false),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (members.isNotEmpty()) {
+                    Text(
+                        members.size.toString(),
+                        fontSize = 11.sp,
+                        color = colors.onSurfaceVariant.copy(alpha = 0.72f)
+                    )
+                }
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp).rotate(chevronRotation),
+                    tint = colors.onSurfaceVariant
+                )
+            }
             actions.newGroup?.let { HeaderButton(Icons.Outlined.Groups, L.teams.drawer.newGroupChat, TeamsAccent, it) }
             HeaderButton(Icons.Filled.Add, L.teams.drawer.newAgent, colors.primary, actions.newAgent)
         }
-        if (members.isEmpty()) {
-            Text(
-                L.teams.drawer.firstAgent,
-                fontSize = 11.5.sp,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button, onClick = actions.newAgent)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+        AnimatedVisibility(
+            visible = sectionExpanded,
+            enter = fadeIn(tween(180)) + expandVertically(
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+                expandFrom = Alignment.Top
+            ),
+            exit = fadeOut(tween(140)) + shrinkVertically(
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 460f),
+                shrinkTowards = Alignment.Top
             )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                members.forEach { m ->
-                    val working = remember(m.id, version) { TeamCore.isWorking(m.id) }
-                    val selected = open == m.id
-                    Column(Modifier.fillMaxWidth()) {
-                        AgentMemberCard(
-                            m = m,
-                            working = working,
-                            hasActiveChat = activeOwnerId == m.id,
-                            selected = selected
-                        ) { open = if (selected) null else m.id }
-                        AnimatedVisibility(
-                            visible = selected,
-                            enter = fadeIn(tween(140)) + expandVertically(tween(160)),
-                            exit = fadeOut(tween(100)) + shrinkVertically(tween(120))
-                        ) {
-                            AgentChatsPanel(m, version, currentChatId, actions)
+        ) {
+            if (members.isEmpty()) {
+                Text(
+                    L.teams.drawer.firstAgent,
+                    fontSize = 11.5.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button, onClick = actions.newAgent)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    members.forEach { m ->
+                        val working = remember(m.id, version) { TeamCore.isWorking(m.id) }
+                        val selected = open == m.id
+                        Column(Modifier.fillMaxWidth()) {
+                            AgentMemberCard(
+                                m = m,
+                                working = working,
+                                hasActiveChat = activeOwnerId == m.id,
+                                selected = selected
+                            ) { open = if (selected) null else m.id }
+                            AnimatedVisibility(
+                                visible = selected,
+                                enter = fadeIn(tween(180)) + expandVertically(
+                                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+                                    expandFrom = Alignment.Top
+                                ),
+                                exit = fadeOut(tween(140)) + shrinkVertically(
+                                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 460f),
+                                    shrinkTowards = Alignment.Top
+                                )
+                            ) {
+                                AgentChatsPanel(m, version, currentChatId, actions)
+                            }
                         }
                     }
                 }
@@ -178,13 +237,23 @@ private fun AgentMemberCard(
     val colors = MaterialTheme.colorScheme
     val accentInk = readableTint(TeamsAccent, colors.surface)
     val description = remember(m.role, m.about, m.agent) { agentCardDescription(m) }
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) TeamsAccent.copy(alpha = 0.13f) else colors.surfaceContainerHigh.copy(alpha = 0.55f),
+        animationSpec = tween(180),
+        label = "agent_card_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) TeamsAccent.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f),
+        animationSpec = tween(180),
+        label = "agent_card_border"
+    )
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(13.dp),
-        color = if (selected) TeamsAccent.copy(alpha = 0.13f) else colors.surfaceContainerHigh.copy(alpha = 0.55f),
+        color = containerColor,
         border = BorderStroke(
             width = if (selected) 1.2.dp else 0.75.dp,
-            color = if (selected) TeamsAccent.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f)
+            color = borderColor
         ),
         modifier = Modifier
             .fillMaxWidth()

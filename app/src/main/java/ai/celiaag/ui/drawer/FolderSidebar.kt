@@ -6,7 +6,10 @@ import ai.celiaag.domain.model.Conversation
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.ChatType
 import ai.celiaag.ui.components.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
@@ -117,8 +120,17 @@ internal fun FolderHeader(
             Modifier.semantics { contentDescription = L.folders.activeCount(row.running) },
             style = ChatType.subtitle, color = color.primary)
         if (style.counts) Text(row.count.toString(), style = ChatType.subtitle, color = color.onSurfaceVariant)
-        Icon(if (row.expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-            null, Modifier.size(16.dp), tint = color.onSurfaceVariant)
+        val chevronRotation by animateFloatAsState(
+            targetValue = if (row.expanded) 180f else 0f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+            label = "folder_header_chevron"
+        )
+        Icon(
+            Icons.Outlined.KeyboardArrowDown,
+            null,
+            Modifier.size(16.dp).rotate(chevronRotation),
+            tint = color.onSurfaceVariant
+        )
     }
     ChatDropdownMenu(anchor, menu, { menu = false }, kind = ChatMenuKind.History, fitContent = true) {
         if (folder != null) ChatMenuRow(L.folders.edit, Icons.Outlined.Edit) {

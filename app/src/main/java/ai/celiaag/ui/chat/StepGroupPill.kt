@@ -402,7 +402,30 @@ private fun elapsed(ms: Long): String {
 /** One line about a step: "Running: npm test", "Read: src/App.kt", "Thinking…", "Thought: Checking the config". */
 private fun stepLabel(step: ChatFeedItem.AssistantBlock): String? = when (val block = step.block) {
     is MarkdownBlock.AgentThought -> if (block.isStreaming) L.chat.stepGroupPill.thinking else firstLine(block.thought)?.let { L.chat.stepGroupPill.thoughtValue(it) }
-    is MarkdownBlock.AgentTool -> humanToolSummary(block.toolCall, block.toolCall.status == "RUNNING")
+    is MarkdownBlock.AgentTool -> {
+        val t = block.toolCall
+        val runningNow = t.status == "RUNNING"
+        val outcome = t.outcome(block.hasContinuation)
+        val verb = when {
+            outcome == ToolOutcome.FAILED -> L.common.failed
+            outcome == ToolOutcome.STOPPED -> L.common.stopped
+            outcome == ToolOutcome.NON_ZERO -> L.chat.stepGroupPill.ran
+            t.status == "REJECTED" -> L.chat.stepGroupPill.rejected
+            else -> when (t.toolType) {
+                ToolType.VIEW_FILE -> if (runningNow) L.chat.stepGroupPill.reading else L.chat.stepGroupPill.read
+                ToolType.EDIT_FILE -> if (runningNow) L.chat.stepGroupPill.editing else L.chat.stepGroupPill.edited
+                ToolType.LIST_DIR -> if (runningNow) L.chat.stepGroupPill.listing else L.chat.stepGroupPill.listed
+                ToolType.GREP_SEARCH, ToolType.FIND -> if (runningNow) L.chat.stepGroupPill.searching else L.chat.stepGroupPill.searched
+                ToolType.SEARCH_WEB -> if (runningNow) L.chat.stepGroupPill.searchingWeb else L.chat.stepGroupPill.searchedWeb
+                ToolType.READ_URL -> if (runningNow) L.chat.stepGroupPill.fetching else L.chat.stepGroupPill.fetched
+                ToolType.MATH -> if (runningNow) L.chat.stepGroupPill.evaluating else L.chat.stepGroupPill.evaluated
+                ToolType.MCP -> if (runningNow) L.chat.stepGroupPill.runningMcp else "MCP"
+                else -> if (runningNow) L.common.running else L.chat.stepGroupPill.ran
+            }
+        }
+        val target = firstLine(t.command)
+        if (target != null) "$verb: $target" else verb
+    }
     else -> null
 }
 

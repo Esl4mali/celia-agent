@@ -147,14 +147,14 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 			hdir = noProjectDir
 		}
 		b.WriteString("\n### Past chats\n")
-		fmt.Fprintf(&b, "In %s/history/ (this project's is %s/, with INDEX.md). Check only when needed; search this project first.\n", root, hdir)
+		fmt.Fprintf(&b, "In %s/history/ (this project's is %s/, with INDEX.md). Check only when needed; search this project first, or search all of history/ if broader.\n", root, hdir)
 	}
 
 	b.WriteString("\n### Saving a memory\n")
 	b.WriteString("Keep `scope: global` for short general preferences only; save project facts/decisions with `scope: project`. Add:\n")
 	b.WriteString("```" + BlockLang + "\nfile: name.md\nmode: passive\nscope: " + map[bool]string{true: "project", false: "global"}[dir != ""] + "\ndescription: one line\n---\nFact.\n```\n")
 	b.WriteString("- `mode`: `always` (every chat) or `passive` (listed when relevant). Delete: `file` + `delete: true`.\n")
-	b.WriteString("- Update existing filename instead of duplicating (read first). \"Remember…\"=save, \"Forget…\"=delete.")
+	b.WriteString("- Update existing filename instead of duplicating (read first). \"Remember…\"=save, \"Forget…\"=delete; a missing memory was removed on purpose—do not re-save unless asked.")
 	if prof := m.ProfileContextSectionCompact(quick); prof != "" {
 		b.WriteString("\n")
 		b.WriteString(prof)

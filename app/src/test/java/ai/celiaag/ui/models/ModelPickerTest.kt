@@ -135,7 +135,7 @@ class ModelPickerTest {
             description = "Anthropic Claude via Antigravity"
         )
         assertTrue(modelCardDescription(futureOpus, arabic = false).contains("complex reasoning", ignoreCase = true))
-        assertTrue(modelCardDescription(futureOpus, arabic = true).contains("التفكير المعقد"))
+        assertTrue(modelCardDescription(futureOpus, arabic = true).contains("للتفكير المعقد"))
 
         val longUnknown = AiModel(
             id = "custom-model-v1",

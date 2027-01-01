@@ -163,6 +163,7 @@ internal fun AgentControlChip(
 internal fun ChipChoice(
     title: String, icon: ImageVector, value: String, order: ChipOrder,
     tint: Color = MaterialTheme.colorScheme.primary,
+    hasDetails: Boolean = false,
     options: @Composable (close: () -> Unit) -> Unit
 ) {
     val anchor = rememberChatAnchor(title)
@@ -174,7 +175,7 @@ internal fun ChipChoice(
         open = true
     }
     ChatDropdownMenu(anchor, open, { open = false }, horizontalAlignment = Alignment.Start,
-        fitContent = true, visual = { Icon(icon, null, Modifier.size(16.dp)) }) {
+        fitContent = !hasDetails, visual = { Icon(icon, null, Modifier.size(16.dp)) }) {
         Text(title, Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         ChatMenuDivider()

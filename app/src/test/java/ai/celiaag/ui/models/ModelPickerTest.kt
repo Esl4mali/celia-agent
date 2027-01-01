@@ -60,4 +60,34 @@ class ModelPickerTest {
         assertEquals(2, selectedModelRow(groups, headers = false) { it == "C" })
         assertEquals(-1, selectedModelRow(groups) { it == "hidden" })
     }
+
+    @Test fun selectedGridRowMapsItemsIntoTwoColumnRows() {
+        val groups = listOf(listOf("A", "B", "C"), listOf("D", "E"))
+        assertEquals(1, selectedModelGridRow(groups) { it == "B" })
+        assertEquals(2, selectedModelGridRow(groups) { it == "C" })
+        assertEquals(4, selectedModelGridRow(groups) { it == "E" })
+        assertEquals(6, selectedModelGridRow(groups, offset = 2) { it == "E" })
+        assertEquals(2, selectedModelGridRow(groups, headers = false) { it == "D" })
+        assertEquals(-1, selectedModelGridRow(groups) { it == "missing" })
+    }
+
+    @Test fun modelSpecsLineSummarizesContextThinkingVisionAndDescription() {
+        assertEquals("", formatModelContext(0))
+        assertEquals("256k", formatModelContext(256_000))
+        assertEquals("1M", formatModelContext(1_000_000))
+        assertEquals("1.5M", formatModelContext(1_500_000))
+
+        val family = groupModelsByBaseName(listOf(
+            model("low").copy(contextLimit = 256_000, supportsThinking = true, description = "Fast edits"),
+            model("high").copy(contextLimit = 256_000, supportsThinking = true)
+        )).single()
+        val specs = modelSpecsLine(family.variants.first().model, family.variants)
+        assertEquals("256k ctx · Thinking (2) · Fast edits", specs)
+
+        val textOnly = AiModel(id = "m", displayName = "Local", supportsThinking = false, supportsImages = false, description = "Compact model")
+        assertEquals("Text only · Compact model", modelSpecsLine(textOnly))
+
+        val dedup = AiModel(id = "m2", displayName = "Pro", contextLimit = 200_000, supportsThinking = true, supportsImages = true, description = "200k reasoning vision model", isDefault = true)
+        assertEquals("200k reasoning vision model · Default", modelSpecsLine(dedup))
+    }
 }

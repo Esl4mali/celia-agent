@@ -1,7 +1,6 @@
 package ai.celiaag.ui.models
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,8 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,7 +114,7 @@ fun AgyModelPicker(
         refreshing = isRefreshing,
         onRefresh = onRefresh
     ) {
-        val selectedRow = selectedModelRow(shown.map { it.families }) { it.baseId == current?.baseId }
+        val selectedRow = selectedModelGridRow(shown.map { it.families }) { it.baseId == current?.baseId }
         ModelResults(selectedRow, query, "", null, summary) {
             if (availableModels.isEmpty()) item("no_models") { NoModelsCard() }
             if (availableModels.isNotEmpty() && shown.isEmpty()) item("empty") { NoModelMatches() }
@@ -133,15 +129,19 @@ fun AgyModelPicker(
                         modifier = Modifier.animateItem()
                     )
                 }
-                items(section.families, key = { "m_${it.baseId}" }) { family ->
-                    AgyModelCard(
-                        family = family,
-                        selectedModelId = selectedModelId,
-                        currentLevel = currentLevel,
-                        quotas = if (section.group == null && family != current) quotaById else emptyMap(),
+                modelCardGridItems(section.families, keyPrefix = "m_${section.group?.id ?: "none"}", itemKey = { it.baseId }) { family ->
+                    val isActive = family.variants.any { it.model.id == selectedModelId }
+                    val target = family.pickVariant(selectedModelId, currentLevel)
+                    val modelQuotas = if (section.group == null && family != current) quotaById[target.model.id]?.pickerWindows().orEmpty() else emptyList()
+                    ModelChoiceCard(
+                        title = family.baseName,
+                        specs = modelSpecsLine(target.model, family.variants),
+                        selected = isActive,
                         accent = accent,
-                        onSelect = pick,
-                        modifier = Modifier.padding(vertical = 1.dp).animateItem()
+                        onClick = { pick(target.model.id) },
+                        footer = if (modelQuotas.isEmpty()) null else ({
+                            modelQuotas.forEach { window -> QuotaMeter(window, Modifier.padding(top = 4.dp)) }
+                        })
                     )
                 }
             }
@@ -182,60 +182,6 @@ private fun ModelQuota.pickerWindows(): List<QuotaWindowUi> = listOfNotNull(
     remainingFraction?.let { QuotaWindowUi("5h", it, resetTime, resetCountdown, pillOneDecimal) },
     weeklyRemainingFraction?.let { QuotaWindowUi("7d", it, countdown = weeklyResetCountdown, oneDecimal = pillOneDecimal) }
 )
-
-@Composable
-private fun AgyModelCard(
-    family: SubGroupedModel,
-    selectedModelId: String,
-    currentLevel: String,
-    quotas: Map<String, ModelQuota>,
-    accent: Color,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isActive = family.variants.any { it.model.id == selectedModelId }
-    val target = family.pickVariant(selectedModelId, currentLevel)
-    Surface(
-        onClick = { onSelect(target.model.id) },
-        shape = RoundedCornerShape(14.dp),
-        color = if (isActive) accent.copy(alpha = .11f) else Color.Transparent,
-        border = if (isActive) BorderStroke(1.dp, accent.copy(alpha = .32f)) else null,
-        // TalkBack: "Selected" / "Not selected"
-        modifier = modifier.fillMaxWidth().semantics { this.selected = isActive }
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        family.baseName,
-                        fontSize = 14.sp,
-                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (family.description.isNotBlank()) {
-                        Text(
-                            family.description,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (isActive) {
-                    Spacer(Modifier.width(8.dp))
-                    ActiveModelBadge(accent)
-                }
-            }
-            quotas[target.model.id]?.pickerWindows()?.forEach { window ->
-                QuotaMeter(window, Modifier.padding(top = 5.dp))
-            }
-        }
-    }
-}
 
 private fun tierRank(label: String): Int = when (label.lowercase()) {
     "minimal", "extra low" -> 0

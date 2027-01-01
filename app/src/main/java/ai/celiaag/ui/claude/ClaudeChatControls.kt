@@ -9,11 +9,14 @@ import ai.celiaag.ui.components.ContextDropdown
 import ai.celiaag.ui.components.ContextReading
 import ai.celiaag.ui.components.ContextTokenRow
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
 import ai.celiaag.ui.models.ModelUsage
 import ai.celiaag.ui.models.QuotaControls
 import ai.celiaag.ui.models.QuotaModel
+import ai.celiaag.ui.models.modelCardGridItems
+import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.selectedModelRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.BorderStroke
@@ -323,59 +326,23 @@ fun ClaudeModelPicker(
         }
         val planIds = planSections.map { (_, list) -> list.map { it.first } }
         val customIds = matches.map { (provider, list) -> list.map { "@${provider.id}/${it.id}" } }
-        val selectedRow = selectedModelRow(planIds + customIds) { it == selected }
+        val selectedRow = selectedModelGridRow(planIds + customIds) { it == selected }
         val plan = quotaGroups.firstOrNull { it.id == ClaudeQuotaGroups.ALL }
         val usageSummary = plan?.takeIf { showPlan && !signedOut }?.let {
             ModelUsage(L.common.claude + " · " + it.title, it.headerWindows)
         }
 
-        @Composable
-        fun ModelRow(
-            value: String,
-            name: String,
-            desc: String,
-            warnDesc: Boolean = false,
-            accent: Color = ClaudeAccent
-        ) {
-            val isSel = value == selected
-            Surface(
-                onClick = {
-                    if (isRunning) {
-                        android.widget.Toast.makeText(
-                            context,
-                            L.models.modelSelectorBottom.waitForReply,
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    } else {
-                        backend.selectModel(value)
-                        confirmChoice()
-                        onDismiss()
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                color = if (isSel) accent.copy(alpha = .11f) else Color.Transparent,
-                border = if (isSel) BorderStroke(1.dp, accent.copy(alpha = .32f)) else null,
-                // TalkBack: "Selected" / "Not selected"
-                modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
-                    .semantics { this.selected = isSel }
-            ) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(name, fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp)
-                            if (desc.isNotBlank()) {
-                                Text(
-                                    desc, fontSize = 12.sp, lineHeight = 16.sp,
-                                    color = if (warnDesc) ai.celiaag.theme.QuotaAmber else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            }
-                        }
-                        if (isSel) {
-                            Spacer(Modifier.width(8.dp))
-                            ai.celiaag.ui.models.ActiveModelBadge(accent)
-                        }
-                    }
-                }
+        val pickClaudeModel: (String) -> Unit = { value ->
+            if (isRunning) {
+                android.widget.Toast.makeText(
+                    context,
+                    L.models.modelSelectorBottom.waitForReply,
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                backend.selectModel(value)
+                confirmChoice()
+                onDismiss()
             }
         }
 
@@ -425,20 +392,28 @@ fun ClaudeModelPicker(
                         }
                     }
                 }
-                items(groupRows, key = { "plan:${it.first}" }) { (value, name, desc) ->
-                    ModelRow(value, name, desc, accent = accent)
+                modelCardGridItems(groupRows, keyPrefix = "plan_${group?.id ?: "default"}", itemKey = { it.first }) { (value, name, desc) ->
+                    ModelChoiceCard(
+                        title = name,
+                        specs = desc.ifBlank { L.common.claude },
+                        selected = value == selected,
+                        accent = accent,
+                        onClick = { pickClaudeModel(value) }
+                    )
                 }
             }
             matches.forEach { (p, found) ->
                 item { SheetSectionLabel(p.name, trailing = L.claude.chatControls.customProvider) }
-                items(found, key = { "@${p.id}/${it.id}" }) { m ->
+                modelCardGridItems(found, keyPrefix = "custom_${p.id}", itemKey = { it.id }) { m ->
                     val ctxLabel = m.contextLabel(p)
-                    ModelRow(
-                        "@${p.id}/${m.id}",
-                        m.name?.takeIf { it.isNotBlank() } ?: m.id,
-                        listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() },
+                    ModelChoiceCard(
+                        title = m.name?.takeIf { it.isNotBlank() } ?: m.id,
+                        specs = listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() },
                             ctxLabel ?: L.claude.chatControls.contextUnknown).joinToString(" · "),
-                        warnDesc = ctxLabel == null
+                        selected = "@${p.id}/${m.id}" == selected,
+                        accent = ClaudeAccent,
+                        onClick = { pickClaudeModel("@${p.id}/${m.id}") },
+                        warnSpecs = ctxLabel == null
                     )
                 }
             }

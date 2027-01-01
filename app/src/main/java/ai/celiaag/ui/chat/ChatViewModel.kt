@@ -19,6 +19,7 @@ import ai.celiaag.data.power.WorkPower
 import ai.celiaag.data.remote.AgyHubClient
 import ai.celiaag.data.remote.CeliaGuide
 import ai.celiaag.data.remote.PromptExpansion
+import ai.celiaag.data.teams.HiddenPlacement
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.domain.model.AiModel
 import ai.celiaag.domain.model.ChatMessage
@@ -1010,22 +1011,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val chatId = currentConversation.value?.id
         val expanded = if (listed.isEmpty()) typed
             else listOf(typed, ai.celiaag.data.files.AttachedFiles.block(listed)).filter { it.isNotBlank() }.joinToString("\n\n")
+        val placement = hiddenPlacement(typed)
+        val isTeamChat = ai.celiaag.data.teams.TeamCore.memberOfChat(chatId) != null
         // a Jarvis chat on screen: its message carries Jarvis' hidden note (or goes to the voice Jarvis chat as a typed turn)
         val jarvisIntercepted = (if (jarvis.isAttached) jarvis.interceptScreenMessage(chatId, expanded) else expanded)
             ?: run { outgoing?.let(::promptDisplayed); return true }
-        // a Teams member's chat: its turn notes go in front (no global context or Agent Memory: members have their own),
+        // a Teams member's chat: its turn notes follow [placement] (no global context or Agent Memory: members have their own),
         // or the Team core sends it itself (a new DM's first message, a fresh start) and opens the chat
-        val intercepted = (if (jarvisIntercepted === expanded) ai.celiaag.data.teams.TeamCore.interceptScreenMessage(chatId, expanded) else jarvisIntercepted)
+        val intercepted = (if (jarvisIntercepted === expanded) ai.celiaag.data.teams.TeamCore.interceptScreenMessage(chatId, expanded, placement) else jarvisIntercepted)
             ?: run {
                 outgoing?.let(::promptDisplayed)
                 // a queued message keeps the files of the draft being written now
                 if (delivery != null) delivery.accepted() else _attachments.value = emptyList()
                 return true
             }
-        // a normal chat (a Jarvis chat carries its own guide instead): the app's global context goes in front
-        val normal = intercepted === expanded
-        // ...unless the message starts with the agent's own command: then it goes after the command, or waits
-        val placement = if (normal) hiddenPlacement(typed) else HiddenPlacement.FRONT
+        // a normal chat (a Jarvis or Teams chat carries its own guide instead): the app's global context goes in front
+        val normal = intercepted === expanded && !isTeamChat
         val send: (String?) -> Unit = { memory ->
             val context = if (normal && placement != HiddenPlacement.HOLD) {
                 GlobalContext.outgoing(chatId, messages.value.any { it.role == MessageRole.USER })
@@ -1269,12 +1270,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * (an Antigravity command with text after it, which the agent then answers) or waits for the next message ([HOLD]:
      * not marked sent, so it goes along then).
      */
-    private enum class HiddenPlacement { FRONT, AFTER, HOLD }
     private val LEADING_COMMAND = Regex("^/([A-Za-z0-9][A-Za-z0-9_.:-]*)(?=\\s|$)")
 
     private fun hiddenPlacement(typed: String): HiddenPlacement {
         val text = typed.trimStart()
         if (!text.startsWith("/")) return HiddenPlacement.FRONT
+        if (ai.celiaag.data.teams.isCompactCommand(text)) return HiddenPlacement.HOLD
         val name = LEADING_COMMAND.find(text)?.groupValues?.get(1) ?: return HiddenPlacement.FRONT
         fun hold(list: List<ai.celiaag.data.remote.SlashCommandItem>, commandsOnly: Boolean) =
             if (list.any { it.name.equals(name, ignoreCase = true) && (!commandsOnly || it.type == "command") }) HiddenPlacement.HOLD else HiddenPlacement.FRONT

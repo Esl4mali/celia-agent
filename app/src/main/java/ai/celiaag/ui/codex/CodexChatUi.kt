@@ -5,8 +5,12 @@ import ai.celiaag.ui.components.UsageActions
 import ai.celiaag.ui.components.hasChatMessages
 import ai.celiaag.ui.components.rememberUsageControls
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardGridItems
+import ai.celiaag.ui.models.modelSpecsLine
+import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.selectedModelRow
 import ai.celiaag.ui.models.NoModelMatches
 import androidx.compose.ui.graphics.Color
@@ -395,8 +399,9 @@ fun CodexModelPicker(backend: CodexChatBackend, apiModelsOnly: Boolean, onDismis
         val usage = if (showPlan) ai.celiaag.ui.models.ModelUsage(L.codex.providers.chatgpt, windows) else null
         val planHeader = if (chips.isNotEmpty() && ownShown.isNotEmpty()) 1 else 0
         val ownIndex = ownShown.indexOfFirst { it.id == selected }
-        val selectedRow = if (ownIndex >= 0) planHeader + ownIndex else
-            selectedModelRow(custom.values, offset = planHeader + ownShown.size) { it.id == selected }
+        val ownGridRows = (ownShown.size + 1) / 2
+        val selectedRow = if (ownIndex >= 0) planHeader + ownIndex / 2 else
+            selectedModelGridRow(custom.values, offset = planHeader + ownGridRows) { it.id == selected }
         val notice = error != null
         ModelResults(
             if (selectedRow >= 0 && notice) selectedRow + 1 else selectedRow,
@@ -409,20 +414,33 @@ fun CodexModelPicker(backend: CodexChatBackend, apiModelsOnly: Boolean, onDismis
             if (planHeader == 1) {
                 item { ai.celiaag.ui.models.QuotaGroupHeader(L.codex.providers.chatgpt, CodexAccent, ownShown.size, emptyList()) }
             }
-            items(ownShown, key = { it.id }) { m ->
-                CodexModelRow(m, m.id == selected) { onPickModel(m.id) }
+            modelCardGridItems(ownShown, keyPrefix = "own", itemKey = { it.id }) { m ->
+                ModelChoiceCard(
+                    title = m.displayName,
+                    specs = modelSpecsLine(m),
+                    selected = m.id == selected,
+                    accent = CodexAccent,
+                    onClick = { onPickModel(m.id) }
+                )
             }
             custom.forEach { (_, list) ->
+                val providerId = ai.celiaag.data.agent.codex.codexProviderOf(list.first().id)
                 val providerName = list.first().baseName
-                item(key = "provider:" + ai.celiaag.data.agent.codex.codexProviderOf(list.first().id)) {
+                item(key = "provider:$providerId") {
                     Text(
                         L.codex.providers.providerNameCountModels(providerName, list.size),
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CodexAccent,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
                     )
                 }
-                items(list, key = { it.id }) { m ->
-                    CodexModelRow(m, m.id == selected) { onPickModel(m.id) }
+                modelCardGridItems(list, keyPrefix = "custom_$providerId", itemKey = { it.id }) { m ->
+                    ModelChoiceCard(
+                        title = m.displayName,
+                        specs = modelSpecsLine(m),
+                        selected = m.id == selected,
+                        accent = CodexAccent,
+                        onClick = { onPickModel(m.id) }
+                    )
                 }
             }
         }
@@ -431,25 +449,3 @@ fun CodexModelPicker(backend: CodexChatBackend, apiModelsOnly: Boolean, onDismis
 
 /** The model picker's chip of Codex's own models (no provider id has an underscore). */
 private const val OWN_MODELS = "_own"
-
-/** One model of the picker; [onPick] selects it. */
-@Composable
-private fun CodexModelRow(m: ai.celiaag.domain.model.AiModel, isOn: Boolean, onPick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isOn) CodexAccent.copy(alpha = .11f) else Color.Transparent,
-        border = if (isOn) BorderStroke(1.dp, CodexAccent.copy(alpha = .32f)) else null,
-        // selectable: TalkBack says "Selected" / "Not selected" (same tap and ripple as clickable)
-        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(14.dp)).selectable(selected = isOn, role = Role.RadioButton, onClick = onPick)
-    ) {
-        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(m.displayName + if (m.isDefault) " · default" else "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (m.description.isNotBlank()) Text(
-                    m.description, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (isOn) Icon(Icons.Outlined.Check, null, tint = CodexAccent, modifier = Modifier.size(20.dp))
-        }
-    }
-}

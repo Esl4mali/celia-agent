@@ -3185,7 +3185,11 @@ class AgyChatBackend(
         val userPrompt = promptText ?: currentHistory.lastOrNull { it.role == MessageRole.USER }?.content ?: ""
         // a leading Antigravity command (`/compact`, `/goal …`) goes as its scope item and the rest as text: the hub runs
         // a command only that way (as plain text it is just a prompt)
-        val leading = ai.celiaag.data.remote.SlashCommandsCache.leadingCommands(userPrompt)
+        var leading = ai.celiaag.data.remote.SlashCommandsCache.leadingCommands(userPrompt)
+        if (leading == null && userPrompt.trimStart().startsWith("/")) {
+            ai.celiaag.data.remote.SlashCommandsCache.getCommands(hubUrl)
+            leading = ai.celiaag.data.remote.SlashCommandsCache.leadingCommands(userPrompt)
+        }
         val commandItems = leading?.first.orEmpty().map { info ->
             exa.language_server_pb.TextOrScopeItem(
                 item = exa.language_server_pb.ContextScopeItem(slash_command = exa.language_server_pb.SlashCommandScopeItem(info = info))

@@ -2554,9 +2554,7 @@ fun ChatScreen(
         }
 
         if (!inputExpanded) {
-            // a Teams member's chat: who it is (tap opens the member's page)
             if (!isInFloatingWindow) {
-                ai.celiaag.ui.teams.TeamMemberStrip(vm = viewModel, chatId = currentConv?.id)
                 ai.celiaag.ui.teams.TeamChatMenuDialogs(viewModel)
             }
 

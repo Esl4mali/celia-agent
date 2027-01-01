@@ -3,6 +3,8 @@
 package ai.celiaag.ui.models
 
 import ai.celiaag.domain.model.AgentKind
+import ai.celiaag.domain.model.AiModel
+import ai.celiaag.domain.model.ModelFamily
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.ChatType
 import ai.celiaag.ui.components.AgentLogo
@@ -14,19 +16,26 @@ import ai.celiaag.ui.components.LocalTalkBackOn
 import ai.celiaag.ui.components.RefreshIconButton
 import ai.celiaag.ui.components.accent
 import ai.celiaag.ui.components.label
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -209,4 +218,175 @@ private fun rememberModelListState(index: Int, query: String, provider: String, 
         }
     }
     return state
+}
+
+internal inline fun <T> selectedModelGridRow(
+    groups: Collection<List<T>>,
+    columns: Int = 2,
+    offset: Int = 0,
+    headers: Boolean = true,
+    selected: (T) -> Boolean
+): Int {
+    val cols = columns.coerceAtLeast(1)
+    var index = offset
+    for (group in groups) {
+        if (headers) index++
+        val itemIdx = group.indexOfFirst(selected)
+        if (itemIdx >= 0) return index + (itemIdx / cols)
+        index += (group.size + cols - 1) / cols
+    }
+    return -1
+}
+
+internal fun formatModelContext(tokens: Int): String = when {
+    tokens <= 0 -> ""
+    tokens >= 1_000_000 && tokens % 1_000_000 == 0 -> "${tokens / 1_000_000}M"
+    tokens >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", tokens / 1_000_000.0)
+    tokens >= 1_000 -> "${tokens / 1_000}k"
+    else -> tokens.toString()
+}
+
+internal fun modelSpecsLine(
+    model: AiModel,
+    variants: List<ModelVariant> = emptyList(),
+    extra: String? = null
+): String {
+    val desc = model.description.trim()
+    val extraText = extra?.trim().orEmpty()
+    val combined = "$desc $extraText"
+    val parts = mutableListOf<String>()
+
+    val ctx = model.contextLimit.takeIf { it > 0 } ?: variants.maxOfOrNull { it.model.contextLimit } ?: 0
+    if (ctx > 0) {
+        val ctxLabel = formatModelContext(ctx)
+        if (ctxLabel.isNotBlank() && !combined.contains(ctxLabel, ignoreCase = true)) {
+            parts += "$ctxLabel ctx"
+        }
+    }
+
+    val hasThinking = model.supportsThinking || variants.any { it.model.supportsThinking }
+    if (!desc.contains("think", ignoreCase = true) && !desc.contains("reason", ignoreCase = true)) {
+        if (variants.size > 1) parts += "Thinking (${variants.size})"
+        else if (hasThinking) parts += "Thinking"
+    }
+
+    if (!desc.contains("image", ignoreCase = true) &&
+        !desc.contains("vision", ignoreCase = true) &&
+        !desc.contains("text only", ignoreCase = true)
+    ) {
+        when (model.supportsImages) {
+            false -> parts += "Text only"
+            true -> parts += "Vision"
+            null -> Unit
+        }
+    }
+
+    if (extraText.isNotBlank() && !extraText.equals(desc, ignoreCase = true)) {
+        parts += extraText
+    }
+    if (desc.isNotBlank()) {
+        parts += desc
+    }
+
+    val joined = parts.joinToString(" · ")
+    if ((model.isDefault || variants.any { it.model.isDefault }) && !joined.contains("default", ignoreCase = true)) {
+        parts += "Default"
+    }
+
+    val result = parts.joinToString(" · ")
+    return result.ifBlank {
+        when (model.family) {
+            ModelFamily.CLAUDE -> "Claude"
+            ModelFamily.GEMINI -> "Gemini"
+            ModelFamily.OTHER -> model.tier.orEmpty()
+        }
+    }
+}
+
+internal fun <T> LazyListScope.modelCardGridItems(
+    models: List<T>,
+    keyPrefix: String,
+    itemKey: (T) -> String,
+    columns: Int = 2,
+    cardContent: @Composable RowScope.(T) -> Unit
+) {
+    val cols = columns.coerceAtLeast(1)
+    val rows = models.chunked(cols)
+    items(rows, key = { row -> "${keyPrefix}_${itemKey(row.first())}" }) { row ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(vertical = 3.dp)
+                .animateItem(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            row.forEach { entry -> cardContent(entry) }
+            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+internal fun RowScope.ModelChoiceCard(
+    title: String,
+    specs: String,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    warnSpecs: Boolean = false,
+    footer: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) accent.copy(alpha = 0.13f) else colors.surfaceContainerHigh.copy(alpha = 0.55f),
+        border = BorderStroke(
+            width = if (selected) 1.2.dp else 0.75.dp,
+            color = if (selected) accent.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f)
+        ),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .semantics { this.selected = selected }
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = title,
+                    fontSize = 12.5.sp,
+                    lineHeight = 15.5.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (selected) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.padding(top = 1.dp).size(14.dp)
+                    )
+                }
+            }
+            if (specs.isNotBlank()) {
+                Text(
+                    text = specs,
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.5.sp,
+                    color = if (warnSpecs) ai.celiaag.theme.QuotaAmber else colors.onSurfaceVariant.copy(alpha = 0.85f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            footer?.invoke(this)
+        }
+    }
 }

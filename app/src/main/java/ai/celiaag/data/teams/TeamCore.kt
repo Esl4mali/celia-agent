@@ -410,7 +410,9 @@ object TeamCore {
     })
 
     /** The chat screen: a message typed in a member's chat (see [TeamTurns.intercept]). */
-    fun interceptScreenMessage(chatId: String?, text: String): String? = TeamTurns.intercept(chatId, text)
+    fun interceptScreenMessage(
+        chatId: String?, text: String, placement: HiddenPlacement = HiddenPlacement.FRONT
+    ): String? = TeamTurns.intercept(chatId, text, placement)
 
     /** The chat screen: a retried/regenerated turn in a member's chat keeps session timing and life log up to date. */
     fun onScreenRetry(chatId: String?, promptText: String) = TeamTurns.onScreenRetry(chatId, promptText)

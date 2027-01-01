@@ -1,33 +1,19 @@
 package ai.celiaag.ui.opencode
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
-import ai.celiaag.ui.models.selectedModelRow
+import ai.celiaag.ui.models.modelCardGridItems
+import ai.celiaag.ui.models.modelSpecsLine
+import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.NoModelMatches
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,12 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.celiaag.data.agent.opencode.OpenCodeChatBackend
@@ -93,7 +75,7 @@ fun OpenCodeModelPicker(backend: OpenCodeChatBackend, onDismiss: () -> Unit) {
                 (query.isBlank() || it.displayName.contains(query, true) || it.id.contains(query, true) || it.description.contains(query, true))
         }
         val groups = shown.groupBy { it.baseName.ifBlank { it.id.substringBefore('/') } }
-        val selectedRow = selectedModelRow(groups.values) { it.id == selected }
+        val selectedRow = selectedModelGridRow(groups.values) { it.id == selected }
         val notice = error != null
         ModelResults(
             if (selectedRow >= 0 && notice) selectedRow + 1 else selectedRow,
@@ -111,14 +93,13 @@ fun OpenCodeModelPicker(backend: OpenCodeChatBackend, onDismiss: () -> Unit) {
                         modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)
                     )
                 }
-                items(list, key = { it.id }) { m ->
-                    val isOn = m.id == selected
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isOn) OpenCodeAccent.copy(alpha = .11f) else Color.Transparent,
-                        border = if (isOn) BorderStroke(1.dp, OpenCodeAccent.copy(alpha = .32f)) else null,
-                        // selectable: TalkBack says "Selected" / "Not selected" (same tap and ripple as clickable)
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(14.dp)).selectable(selected = isOn, role = Role.RadioButton) {
+                modelCardGridItems(list, keyPrefix = "oc_$provider", itemKey = { it.id }) { m ->
+                    ModelChoiceCard(
+                        title = m.displayName,
+                        specs = modelSpecsLine(m),
+                        selected = m.id == selected,
+                        accent = OpenCodeAccent,
+                        onClick = {
                             if (isRunning) {
                                 android.widget.Toast.makeText(
                                     context,
@@ -131,18 +112,7 @@ fun OpenCodeModelPicker(backend: OpenCodeChatBackend, onDismiss: () -> Unit) {
                                 onDismiss()
                             }
                         }
-                    ) {
-                        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(m.displayName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    m.description + if (m.isDefault) " · default" else "",
-                                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (isOn) Icon(Icons.Outlined.Check, null, tint = OpenCodeAccent, modifier = Modifier.size(20.dp))
-                        }
-                    }
+                    )
                 }
             }
         }

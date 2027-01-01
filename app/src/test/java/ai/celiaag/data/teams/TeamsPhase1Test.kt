@@ -146,4 +146,21 @@ class TeamsPhase1Test {
         assertEquals(listOf(false), endedSeen)
         assertEquals(1, completed)
     }
+
+    @Test fun compactCommandAndTeamNotesPlacementPreserveLeadingCommands() {
+        assertTrue(isCompactCommand("/compact"))
+        assertTrue(isCompactCommand("  /COMPACT focus on bugs"))
+        assertFalse(isCompactCommand("/compacting"))
+        assertFalse(isCompactCommand("run /compact"))
+
+        assertEquals("/compact", placeTeamNotes("/compact", "dm note", HiddenPlacement.HOLD))
+
+        val after = placeTeamNotes("/goal fix bug", "dm note", HiddenPlacement.AFTER)
+        assertTrue(after.startsWith("/goal fix bug\n\n<celia-expansion"))
+        assertTrue(after.endsWith("</celia-expansion>"))
+
+        val front = placeTeamNotes("hello", "dm note", HiddenPlacement.FRONT)
+        assertTrue(front.startsWith("<celia-expansion"))
+        assertTrue(front.endsWith("hello"))
+    }
 }

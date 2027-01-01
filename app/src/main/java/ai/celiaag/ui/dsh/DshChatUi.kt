@@ -9,8 +9,12 @@ import ai.celiaag.ui.components.ContextDropdown
 import ai.celiaag.ui.components.ContextReading
 import ai.celiaag.ui.components.ContextTokenRow
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardGridItems
+import ai.celiaag.ui.models.modelSpecsLine
+import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.selectedModelRow
 import ai.celiaag.ui.models.NoModelMatches
 import android.content.ClipData
@@ -485,7 +489,7 @@ fun DshModelPicker(backend: DshChatBackend, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
         })
-        val selectedRow = selectedModelRow(shown.values, headers = shown.size > 1 || chips.isEmpty()) { it.id == selected }
+        val selectedRow = selectedModelGridRow(shown.values, headers = shown.size > 1 || chips.isEmpty()) { it.id == selected }
         val notice = error != null || (live.isEmpty() && refreshing) || (models.isEmpty() && !refreshing)
         ModelResults(
             if (selectedRow >= 0 && notice) selectedRow + 1 else selectedRow,
@@ -509,46 +513,27 @@ fun DshModelPicker(backend: DshChatBackend, onDismiss: () -> Unit) {
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
                     )
                 }
-                items(list, key = { it.id }) { m ->
-                    DshModelRow(m, m.id == selected) {
-                        if (isRunning) {
-                            android.widget.Toast.makeText(
-                                context,
-                                L.models.modelSelectorBottom.waitForReply,
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            backend.selectModel(m.id)
-                            confirmChoice()
-                            onDismiss()
+                modelCardGridItems(list, keyPrefix = "dsh_$provider", itemKey = { it.id }) { m ->
+                    ModelChoiceCard(
+                        title = m.displayName,
+                        specs = modelSpecsLine(m, extra = DshPreferences.modelOf(m.id).takeIf { it != m.displayName }),
+                        selected = m.id == selected,
+                        accent = DshAccent,
+                        onClick = {
+                            if (isRunning) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    L.models.modelSelectorBottom.waitForReply,
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                backend.selectModel(m.id)
+                                confirmChoice()
+                                onDismiss()
+                            }
                         }
-                    }
+                    )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DshModelRow(m: AiModel, isOn: Boolean, onPick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isOn) DshAccent.copy(alpha = .11f) else Color.Transparent,
-        border = if (isOn) BorderStroke(1.dp, DshAccent.copy(alpha = .32f)) else null,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(14.dp)).selectable(selected = isOn, role = Role.RadioButton, onClick = onPick)
-    ) {
-        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(m.displayName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOf(DshPreferences.modelOf(m.id).takeIf { it != m.displayName }, m.description.ifBlank { null }).filterNotNull().joinToString(" · "),
-                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (m.supportsImages == true) Icon(Icons.Outlined.Image, L.dsh.chatUi.readsImages, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.size(16.dp))
-            if (isOn) {
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.Outlined.Check, null, tint = DshAccent, modifier = Modifier.size(20.dp))
             }
         }
     }

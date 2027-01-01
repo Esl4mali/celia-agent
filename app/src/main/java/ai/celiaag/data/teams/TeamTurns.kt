@@ -243,16 +243,18 @@ object TeamTurns {
      * A message typed on the chat screen. Not a member's chat: [text] itself (the same instance). A member's chat: the
      * text with the turn's hidden notes, or null when the core sends it itself (first message of a new DM, a fresh start).
      */
-    fun intercept(chatId: String?, text: String): String? {
+    fun intercept(chatId: String?, text: String, placement: HiddenPlacement = HiddenPlacement.FRONT): String? {
         if (chatId == null || !c.attached) return text
         val conv = c.vm.currentConversation.value?.takeIf { it.id == chatId } ?: return text
         // "@Colleague …" in a member's chat: the chat goes on as a group with both of them
-        if (ai.celiaag.data.teams.chats.DmCall.call(conv, text)) return null
-        c.takeEmptyChatLink(chatId)?.let { memberId ->
-            val profile = c.member(memberId) ?: return text
-            val m = c.screenMember(profile, conv.agent)
-            startOnScreen(conv, m, text, newTopic = true)
-            return null
+        if (placement != HiddenPlacement.HOLD && ai.celiaag.data.teams.chats.DmCall.call(conv, text)) return null
+        if (placement != HiddenPlacement.HOLD) {
+            c.takeEmptyChatLink(chatId)?.let { memberId ->
+                val profile = c.member(memberId) ?: return text
+                val m = c.screenMember(profile, conv.agent)
+                startOnScreen(conv, m, text, newTopic = true)
+                return null
+            }
         }
         val stored = c.db.sessionByNative(chatId) ?: return text
         if (stored.agent != conv.agent || stored.archived) return text
@@ -261,6 +263,13 @@ object TeamTurns {
         val m = if (dm) c.screenMember(profile, stored.agent) else profile
         if (stored.agent != m.agentKind) return text
         val row = if (dm && stored.dmChoice != m.talk) stored.copy(dmChoice = m.talk).also(c.db::putSession) else stored
+        if (placement == HiddenPlacement.HOLD) {
+            if (isCompactCommand(text)) {
+                val nextHash = if (c.engine.personaInMessage(stored.agent)) "" else row.setupHash
+                c.db.putSession(row.copy(setupHash = nextHash, lastTurnAt = System.currentTimeMillis()))
+            }
+            return text
+        }
         val h = MemberHealth.check(c.vm, m, dm = dm)
         val card = FreshChats.cardFor(c.files.readCompany(), m, h.model)
         val idle = System.currentTimeMillis() - (if (row.lastTurnAt > 0) row.lastTurnAt else row.createdAt)
@@ -274,7 +283,7 @@ object TeamTurns {
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "in a DM with you")
         launchScreenWatcher(m, row, setup, chatId, text, recordOnlyIfSeen = false)
-        return PromptExpansion.hidden(notes) + text
+        return placeTeamNotes(text, notes, placement)
     }
 
     /** Tracks a retried/regenerated turn on the chat screen so `lastTurnAt`, tokens and life log stay fresh. */
@@ -420,4 +429,19 @@ internal suspend fun trackScreenTurn(
     if (recordOnlyIfSeen && !seen) return false
     onComplete()
     return true
+}
+
+/** Where hidden app/team instructions go relative to a leading slash command. */
+internal enum class HiddenPlacement { FRONT, AFTER, HOLD }
+
+internal fun isCompactCommand(text: String): Boolean {
+    val trimmed = text.trimStart()
+    return trimmed.equals("/compact", ignoreCase = true) ||
+        (trimmed.startsWith("/compact", ignoreCase = true) && trimmed.getOrNull(8)?.isWhitespace() == true)
+}
+
+internal fun placeTeamNotes(text: String, notes: String, placement: HiddenPlacement): String = when (placement) {
+    HiddenPlacement.HOLD -> text
+    HiddenPlacement.AFTER -> "$text\n\n${PromptExpansion.hidden(notes)}"
+    HiddenPlacement.FRONT -> PromptExpansion.hidden(notes) + text
 }

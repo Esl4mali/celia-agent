@@ -6,8 +6,10 @@ import ai.celiaag.ui.components.UsageActions
 import ai.celiaag.ui.components.rememberUsageControls
 import ai.celiaag.ui.components.ContextDropdown
 import ai.celiaag.ui.components.ContextReading
+import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardGridItems
 import androidx.compose.foundation.lazy.items
 import ai.celiaag.ui.models.NoModelMatches
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -450,25 +452,25 @@ fun LocalModelPicker(backend: LocalChatBackend, onDismiss: () -> Unit) {
         refreshing = refreshing,
         onRefresh = { backend.refreshModels() }
     ) {
-        ModelResults(shown.indexOfFirst { it.id == selected }, term, "", null) {
+        ModelResults(shown.indexOfFirst { it.id == selected }.let { if (it >= 0) it / 2 else -1 }, term, "", null) {
             if (models.isEmpty()) item { Note(L.local.chatUi.noModelDownloadedYet) }
             else if (shown.isEmpty()) item { NoModelMatches() }
-            items(shown, key = { it.id }) { m ->
+            modelCardGridItems(shown, keyPrefix = "local", itemKey = { it.id }) { m ->
                 val info = status?.models?.firstOrNull { it.id == m.id }
-                PickerOption(
+                val specs = listOfNotNull(
+                    info?.let { localModelInputs(it) },
+                    info?.let { L.local.chatUi.contextShort(short(it.context)) },
+                    when (m.displayName) {
+                        engine.loading -> L.local.chatUi.loading
+                        engine.loadedModel -> L.local.chatUi.inMemory
+                        else -> null
+                    }
+                ).joinToString(" · ")
+                ModelChoiceCard(
                     title = m.displayName,
-                    description = listOfNotNull(
-                        info?.let { localModelInputs(it) },
-                        info?.let { L.local.chatUi.contextShort(short(it.context)) },
-                        when (m.displayName) {
-                            engine.loading -> L.local.chatUi.loading
-                            engine.loadedModel -> L.local.chatUi.inMemory
-                            else -> null
-                        }
-                    ).joinToString(" · "),
-                    color = LocalAccent,
+                    specs = specs,
                     selected = m.id == selected,
-                    icon = Icons.Outlined.Memory,
+                    accent = LocalAccent,
                     onClick = {
                         if (isRunning) {
                             android.widget.Toast.makeText(

@@ -325,7 +325,10 @@ internal class AgentMenuScope(
         title: String, icon: ImageVector, value: String, tint: Color,
         options: List<T>, selected: T, label: (T) -> String,
         enabled: Boolean = true, off: ((T) -> Boolean)? = null,
-        effortChip: Boolean = false, select: (T) -> Unit
+        effortChip: Boolean = false,
+        detail: ((T) -> String?)? = null,
+        optionIcon: ((T) -> ImageVector?)? = null,
+        select: (T) -> Unit
     ) {
         if (enabled && off != null && options.size == 2 && options.count(off) == 1 && selected in options) {
             Toggle(title, icon, !off(selected)) { checked ->
@@ -342,7 +345,13 @@ internal class AgentMenuScope(
                 )
             }
             options.forEach { option ->
-                ChatMenuRow(label(option), active = option == selected, enabled = enabled) {
+                ChatMenuRow(
+                    label = label(option),
+                    icon = optionIcon?.invoke(option),
+                    detail = detail?.invoke(option),
+                    active = option == selected,
+                    enabled = enabled
+                ) {
                     close()
                     select(option)
                     feedback.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -350,7 +359,7 @@ internal class AgentMenuScope(
             }
         }
         if (chipAgent != null) {
-            ChipChoice(title, icon, value, if (effortChip) ChipOrder.Effort else ChipOrder.Mode, tint, rows)
+            ChipChoice(title, icon, value, if (effortChip) ChipOrder.Effort else ChipOrder.Mode, tint, hasDetails = detail != null, options = rows)
         } else {
             Section(title, icon, value, tint) { rows { choices.controlsOpen = false } }
         }

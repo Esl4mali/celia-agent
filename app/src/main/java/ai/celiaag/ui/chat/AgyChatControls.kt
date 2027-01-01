@@ -74,6 +74,13 @@ private fun presetLabel(p: AgyPreset): String = when (p) {
     AgyPreset.CUSTOM -> L.settings.dialog.custom
 }
 
+private fun presetDescription(p: AgyPreset): String = when (p) {
+    AgyPreset.DEFAULT -> L.settings.dialog.terminalCommandsRequireConfirmationFiles
+    AgyPreset.FULL_MACHINE -> L.settings.dialog.terminalCommandsRequireConfirmationFull
+    AgyPreset.TURBO -> L.settings.dialog.fullAutoRunTerminalCommandsExecute
+    AgyPreset.CUSTOM -> L.settings.dialog.configureTerminalCommandExecutionAnd
+}
+
 private fun presetIcon(p: AgyPreset): ImageVector = when (p) {
     AgyPreset.DEFAULT -> Icons.Outlined.Shield
     AgyPreset.FULL_MACHINE -> Icons.Outlined.FolderOpen
@@ -206,7 +213,8 @@ fun AgyControlsStrip(
         preset?.let { p ->
             Choice(
                 L.common.permissions, presetIcon(p), presetLabel(p), presetColor(p),
-                options = AgyPreset.entries, selected = p, label = ::presetLabel
+                options = AgyPreset.entries, selected = p, label = ::presetLabel,
+                detail = ::presetDescription, optionIcon = ::presetIcon
             ) { option ->
                 val values = presetValues(option)
                 if (values == null) onOpenPermissionSettings()

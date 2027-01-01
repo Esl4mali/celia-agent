@@ -14306,7 +14306,22 @@
     "settings.setupWithAi.agentCanSetUp": "An AI agent can set up {source} for you. Pick the agent, copy the request and send it in a chat.",
     "browser.pluginRepositories.basic": "Basic add-ons",
     "browser.pluginRepositories.community": "Community add-ons",
-    "components.petStore.starterPets": "Starter pets"
+    "components.petStore.starterPets": "Starter pets",
+    "teams.teamChat.projectFolder": "Project folder: {folder}",
+    "teams.teamChat.joinedGroup": "{names} joined. The chat continues as a group.",
+    "teams.drawer.myAgents": "My agents",
+    "teams.drawer.newAgent": "New agent",
+    "teams.drawer.firstAgent": "Create an agent for each kind of work, such as design or coding. Each one keeps its own chats.",
+    "teams.drawer.agentPage": "Agent page",
+    "teams.drawer.allAgentChats": "All chats",
+    "teams.memberEditor.designer": "Designer",
+    "teams.memberEditor.youDesignClearInterfaces": "You design clear, usable interfaces and visuals. You explain layout, color and type choices briefly, and check contrast and right-to-left text.",
+    "teams.memberEditor.skills": "Skills",
+    "teams.memberEditor.skillsHint": "This agent uses these skills first. Other installed skills stay available. Talk only access can’t open skill files.",
+    "teams.memberEditor.chooseSkills": "Choose skills",
+    "teams.memberEditor.searchSkills": "Search skills",
+    "teams.memberEditor.noSkillsInstalled": "No skills are installed for {agent}. Add them in Settings → Agents.",
+    "teams.memberEditor.removeSkill": "Remove {skill}"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

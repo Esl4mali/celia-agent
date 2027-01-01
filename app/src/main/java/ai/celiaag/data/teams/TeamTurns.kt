@@ -240,6 +240,8 @@ object TeamTurns {
     fun intercept(chatId: String?, text: String): String? {
         if (chatId == null || !c.attached) return text
         val conv = c.vm.currentConversation.value?.takeIf { it.id == chatId } ?: return text
+        // "@Colleague …" in a member's chat: the chat goes on as a group with both of them
+        if (ai.celiaag.data.teams.chats.DmCall.call(conv, text)) return null
         c.takeEmptyChatLink(chatId)?.let { memberId ->
             val profile = c.member(memberId) ?: return text
             val m = c.screenMember(profile, conv.agent)

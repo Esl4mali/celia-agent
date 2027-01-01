@@ -308,7 +308,8 @@ object TeamCore {
     data class NewMember(
         val name: String, val agent: AgentKind, val role: String = "", val about: String = "",
         val model: String = "", val effort: String = "", val soul: String = "", val access: String = Access.EDIT,
-        val folder: String? = null, val look: MemberLook = MemberLook(), val workModel: String = "", val workEffort: String = ""
+        val folder: String? = null, val look: MemberLook = MemberLook(), val workModel: String = "", val workEffort: String = "",
+        val skills: List<MemberSkill> = emptyList()
     )
 
     fun createMember(n: NewMember): Result<Member> = runCatching {
@@ -322,7 +323,7 @@ object TeamCore {
             look = n.look, agent = n.agent.name, talk = ModelChoice(n.model.trim(), n.effort.trim()),
             work = if (n.workModel.isBlank() && n.workEffort.isBlank()) null else ModelChoice(n.workModel.trim(), n.workEffort.trim()),
             access = n.access, accessCeiling = if (Access.rank(n.access) > Access.rank(Access.EDIT)) n.access else Access.EDIT,
-            folder = n.folder
+            folder = n.folder, skills = n.skills
         )
         files.writeMember(m)
         if (n.soul.isNotBlank()) files.writeMemberFile(m.id, "SOUL.md", n.soul.trim() + "\n")

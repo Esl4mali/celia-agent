@@ -1904,6 +1904,29 @@ fun ChatScreen(
                 drawerState.close()
                 ai.celiaag.ui.teams.TeamsNav.open()
             },
+            agentsSection = if (!isInFloatingWindow && teamStartup == ai.celiaag.data.teams.TeamCore.StartupState.READY) {
+                ai.celiaag.ui.teams.AgentsDrawerActions(
+                    openChat = { s -> navigation.selectHistoryChat(s.nativeChatId, s.agent) },
+                    newChat = { m ->
+                        drawerState.closeForChat()
+                        scope.launch { ai.celiaag.ui.teams.TeamsNav.startChatWith(viewModel, m) }
+                    },
+                    openAgent = { m ->
+                        drawerState.close()
+                        ai.celiaag.ui.teams.TeamsNav.open(m.id)
+                    },
+                    newAgent = {
+                        drawerState.close()
+                        ai.celiaag.ui.teams.TeamsNav.openNewMember()
+                    },
+                    newGroup = if (teamMembers.size > 1) {
+                        {
+                            drawerState.close()
+                            ai.celiaag.ui.teams.TeamsOverlayState.showNewGroup.value = true
+                        }
+                    } else null
+                )
+            } else null,
             onDeleteTeamChat = { chatId ->
                 if (ai.celiaag.ui.teams.TeamsNav.mainChatId.value == chatId) ai.celiaag.ui.teams.TeamsNav.closeMainChat()
                 ai.celiaag.data.teams.TeamCore.deleteChat(chatId)
@@ -2218,6 +2241,16 @@ fun ChatScreen(
     val chatAccessories: @Composable ColumnScope.() -> Unit = {
         // Active Read Aloud Mini-Bar (Pause / Stop / Speed for both full replies and selected text)
         ai.celiaag.ui.components.ChatReadAloudBar(visible = !inputExpanded)
+
+        mentionTrigger?.let { at ->
+            ai.celiaag.ui.teams.ColleagueSuggestions(currentConv?.id, at.query) { name ->
+                // only while the same "@…" is still at the cursor
+                if (at == mentionTrigger) inputState.edit {
+                    replace(at.index, at.end, "@$name ")
+                    placeCursorBeforeCharAt(at.index + name.length + 2)
+                }
+            }
+        }
 
         contextSend?.takeIf(viewModel::ownsContextSend)?.let { pending ->
             Surface(

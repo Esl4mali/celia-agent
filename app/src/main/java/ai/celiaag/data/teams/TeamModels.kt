@@ -40,6 +40,10 @@ object Access {
     fun rank(level: String): Int = ORDER.indexOf(level).let { if (it < 0) ORDER.indexOf(EDIT) else it }
 }
 
+/** An installed skill the user gave a member: its name and its folder (holds SKILL.md). */
+@Serializable
+data class MemberSkill(val name: String, val path: String = "")
+
 @Serializable
 data class Member(
     val id: String,
@@ -63,6 +67,8 @@ data class Member(
     val folder: String? = null,
     /** The user's own MCP servers this member may use (names). */
     val mcpServers: List<String> = emptyList(),
+    /** Skills this member reaches for first; the agent's other skills stay available. */
+    val skills: List<MemberSkill> = emptyList(),
     val browser: Boolean = false,
     val growth: Boolean = true,
     val askBeforeSelf: Boolean = false,

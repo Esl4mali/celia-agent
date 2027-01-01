@@ -341,6 +341,13 @@ Notes and to-dos are for everyday material. Private Space has separate protectio
 Read aloud plays an answer. Dictation turns speech into a draft. Live calls depend on agent and account support. Jarvis has separate voice, listening, wake and task preferences. When audio is missing check the relevant voice profile, quiet mode, microphone permission and playback route.
 Teams groups AI members with roles, tasks and their own conversations. Member preferences and knowledge can differ from an ordinary chat. Jarvis can coordinate tasks when its tools are configured. Never assume a task finished without a result.
 
+## Create your own agents
+Open the sidebar and tap **New agent** beside **My agents**. Give the agent a one-word name, a role and a personality. Pick the coding agent and model it runs on, then tap **Choose skills** to select the skills it should use first. Skills come from the ones already installed for that coding agent. Other installed skills stay available. Changing the coding agent clears the selection.
+Tap an agent in **My agents** to see its chats or start a **New chat** with it.
+
+## Call several agents into one chat
+Inside one of your agents' chats, type **@** and the full name of another agent. The chat continues as a group that starts with what was said so far, and the named agent answers there. The original chat stays in the sidebar. In a group, naming an agent who isn't there adds it. A team chat keeps its own members. Ordinary chats without an agent don't call agents by name.
+
 ## Reopen an Antigravity cloud chat
 Open the saved chat and let the cloud agent wake up. The last saved messages can appear before the live history arrives. If you already sent a follow-up, wait for the reply or an approval. If the chat shows **Retry**, tap it to reload the conversation without sending the message again.
 

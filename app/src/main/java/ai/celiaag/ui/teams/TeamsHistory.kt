@@ -15,7 +15,7 @@ internal class TeamsHistory(entry: TeamsEntry?, hasCaller: Boolean) {
 
     init {
         val id = entry?.id
-        val detail = if (id == null) null else when (entry?.kind) {
+        val detail = if (entry?.kind == TeamsEntry.Kind.NEW_MEMBER) TeamsRoute.Edit(null) else if (id == null) null else when (entry?.kind) {
             TeamsEntry.Kind.MEMBER -> TeamsRoute.MemberPage(id)
             TeamsEntry.Kind.EDIT -> TeamsRoute.Edit(id)
             TeamsEntry.Kind.TASK -> TeamsRoute.TaskRoute(id)

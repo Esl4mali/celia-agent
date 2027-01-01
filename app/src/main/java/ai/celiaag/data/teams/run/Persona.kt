@@ -47,6 +47,12 @@ object Persona {
             appendLine(i.self.trim())
         }
         appendLine()
+        if (m.skills.isNotEmpty()) {
+            appendLine("## Your skills (the user chose them for you)")
+            appendLine("When a request fits one of these, read its instructions first and follow them. Prefer them over other installed skills; use another one only when none of these fits.")
+            m.skills.forEach { s -> appendLine("- ${s.name}" + if (s.path.isNotBlank()) " (${s.path.trimEnd('/')}/SKILL.md)" else "") }
+            appendLine()
+        }
         appendLine("## Company rules")
         RULES.forEach { appendLine("- $it") }
         val myTeams = i.teams.filter { it.id in m.teams }

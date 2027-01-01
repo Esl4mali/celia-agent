@@ -52,7 +52,12 @@ object ChatEngine {
     @Synchronized
     fun postUser(chatId: String, text: String, replyTo: Long? = null) {
         val chat0 = c.db.chat(chatId) ?: return
-        val chat = if (chat0.kind == ChatKind.SIDE) chat0.copy(kind = ChatKind.GROUP, hostId = chat0.memberIds.firstOrNull()).also { c.db.putChat(it) } else chat0
+        var chat = if (chat0.kind == ChatKind.SIDE) chat0.copy(kind = ChatKind.GROUP, hostId = chat0.memberIds.firstOrNull()).also { c.db.putChat(it) } else chat0
+        // naming someone who isn't in a group brings them in (a team chat keeps its team)
+        if (chat.kind == ChatKind.GROUP) {
+            val joining = ChatRouter.called(text, c.members.value) - chat.memberIds.toSet()
+            if (joining.isNotEmpty()) chat = chat.copy(memberIds = chat.memberIds + joining).also { c.db.putChat(it) }
+        }
         // "/task @Raj fix the login": a task for that member (or the host), its card in this chat
         if (text.trimStart().startsWith("/task ", true)) {
             val body = text.trimStart().substring(6).trim()

@@ -64,6 +64,17 @@ object ChatRouter {
     }
 
     /**
+     * Members named in full in a one-to-one chat, in order. Stricter than [mentions]: there "@" also names files, so
+     * "@src/app.kt" or the start of a name calls nobody.
+     */
+    fun called(text: String, roster: List<Member>): List<String> =
+        calledRe.findAll(text).mapNotNull { m ->
+            roster.firstOrNull { it.name.equals(m.groupValues[1], true) }?.id
+        }.distinct().toList()
+
+    private val calledRe = Regex("(?<![\\w@/.])@([\\p{L}\\p{N}_-]{1,40})(?![\\p{L}\\p{N}_/\\\\-]|\\.[\\p{L}\\p{N}])")
+
+    /**
      * The answerers of the user's [text] in [chat]. [replyToSpeaker]: the speaker of the line the user replied to.
      * [unavailable]: why a member can't answer now (paused, can't work), or null.
      */

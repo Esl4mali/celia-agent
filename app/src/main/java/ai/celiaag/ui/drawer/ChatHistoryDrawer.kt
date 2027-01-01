@@ -170,6 +170,8 @@ internal fun ChatHistoryDrawer(
     onNewGroupChat: (() -> Unit)? = null,
     onNewMemberChat: (() -> Unit)? = null,
     onOpenTeamsHub: (() -> Unit)? = null,
+    /** Teams is ready: the user's agents with their chats sit above the history. */
+    agentsSection: ai.celiaag.ui.teams.AgentsDrawerActions? = null,
     onDeleteTeamChat: ((String) -> Unit)? = null,
     onMuteTeamChat: ((String, Long) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -687,6 +689,11 @@ internal fun ChatHistoryDrawer(
                             }
                             if (teamsEnabled && teamsFilter) {
                                 TeamsDrawerQuickActions(onNewGroupChat, onNewMemberChat, onOpenTeamsHub)
+                            }
+                            if (agentsSection != null && !searching && (filter.source == HistorySource.All || teamsFilter) &&
+                                filter.category == null && filter.folder == null) {
+                                ai.celiaag.ui.teams.AgentsDrawerSection(
+                                    currentConversationId.takeIf { selectedTeamChatId == null }, agentsSection)
                             }
                         }
                     }

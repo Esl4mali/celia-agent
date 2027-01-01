@@ -1016,7 +1016,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // a Teams member's chat: its turn notes go in front (no global context or Agent Memory: members have their own),
         // or the Team core sends it itself (a new DM's first message, a fresh start) and opens the chat
         val intercepted = (if (jarvisIntercepted === expanded) ai.celiaag.data.teams.TeamCore.interceptScreenMessage(chatId, expanded) else jarvisIntercepted)
-            ?: run { outgoing?.let(::promptDisplayed); _attachments.value = emptyList(); return true }
+            ?: run {
+                outgoing?.let(::promptDisplayed)
+                // a queued message keeps the files of the draft being written now
+                if (delivery != null) delivery.accepted() else _attachments.value = emptyList()
+                return true
+            }
         // a normal chat (a Jarvis chat carries its own guide instead): the app's global context goes in front
         val normal = intercepted === expanded
         // ...unless the message starts with the agent's own command: then it goes after the command, or waits

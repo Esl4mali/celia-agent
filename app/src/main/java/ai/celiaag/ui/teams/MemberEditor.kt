@@ -57,6 +57,7 @@ import ai.celiaag.ui.components.toggleRowSemantics
 /** Roles to start from: the soul text they suggest (the user can rewrite it). */
 private val ROLES = listOf(
     L.teams.memberEditor.lead to L.teams.memberEditor.youLeadTheTeamYouSplit,
+    L.teams.memberEditor.designer to L.teams.memberEditor.youDesignClearInterfaces,
     L.teams.memberEditor.developer to L.teams.memberEditor.youWriteCleanWorkingCodeAnd,
     L.teams.memberEditor.reviewer to L.teams.memberEditor.youReviewWorkCarefullyCorrectnessFirst,
     L.teams.memberEditor.tester to L.teams.memberEditor.youFindBugsYouTryEdge,
@@ -95,6 +96,7 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
     var folder by remember { mutableStateOf(old?.folder.orEmpty()) }
     var look by remember { mutableStateOf(old?.look ?: MemberLook(pet = MEMBER_PETS[members.size % MEMBER_PETS.size].name, colorSet = members.size % 4)) }
     var soul by remember { mutableStateOf(memberId?.let { TeamCore.readFile(it, "SOUL.md") }.orEmpty()) }
+    var skills by remember { mutableStateOf(old?.skills.orEmpty()) }
     var advanced by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -109,11 +111,12 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
                 if (old == null) {
                     TeamCore.createMember(TeamCore.NewMember(name = name, agent = agent, role = role, about = about, model = model, effort = effort,
                         soul = soul, access = access, folder = preview.folder, look = look,
-                        workModel = if (separateWork) workModel else "", workEffort = if (separateWork) workEffort else ""))
+                        workModel = if (separateWork) workModel else "", workEffort = if (separateWork) workEffort else "", skills = skills))
                         .onSuccess { onDone(it.id) }.onFailure { error = it.message }
                 } else {
                     TeamCore.updateMember(old.copy(name = preview.name, role = preview.role, about = preview.about, look = look, agent = agent.name,
-                        talk = preview.talk, work = preview.work, access = access, accessCeiling = preview.accessCeiling, folder = preview.folder))
+                        talk = preview.talk, work = preview.work, access = access, accessCeiling = preview.accessCeiling, folder = preview.folder,
+                        skills = skills))
                         .onSuccess {
                             TeamCore.writeFile(old.id, "SOUL.md", soul.trim() + "\n")
                             onDone(null)
@@ -159,7 +162,7 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 agents.forEach { a ->
                     FilterChip(selected = agent == a, onClick = {
-                        if (agent != a) { agent = a; model = ""; effort = ""; workModel = ""; workEffort = "" }
+                        if (agent != a) { agent = a; model = ""; effort = ""; workModel = ""; workEffort = ""; skills = emptyList() }
                     }, label = { Text(MemberHealth.agentName(a)) })
                 }
             }
@@ -180,6 +183,8 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
             Label(L.teams.memberEditor.personalitySoul)
             OutlinedTextField(value = soul, onValueChange = { soul = it }, placeholder = { Text(L.teams.memberEditor.whoIsThisMemberHowDo) },
                 minLines = 4, modifier = Modifier.fillMaxWidth())
+            Label(L.teams.memberEditor.skills)
+            MemberSkillsField(agent, skills) { skills = it }
             Row(Modifier.fillMaxWidth().clickable { advanced = !advanced }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (advanced) L.teams.memberEditor.hideAdvanced else L.teams.memberEditor.advancedAccessAndFolder, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }

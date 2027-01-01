@@ -14418,7 +14418,22 @@
   "settings.setupWithAi.agentCanSetUp": "يمكن لوكيل ذكاء اصطناعي إعداد {source} لك. اختر الوكيل، وانسخ الطلب، ثم أرسله في محادثة.",
   "browser.pluginRepositories.basic": "الإضافات الأساسية",
   "browser.pluginRepositories.community": "إضافات المجتمع",
-  "components.petStore.starterPets": "الحيوانات الأساسية"
+  "components.petStore.starterPets": "الحيوانات الأساسية",
+  "teams.teamChat.projectFolder": "مجلد المشروع: {folder}",
+  "teams.teamChat.joinedGroup": "انضم {names}. تستمر المحادثة كمجموعة.",
+  "teams.drawer.myAgents": "وكلائي",
+  "teams.drawer.newAgent": "وكيل جديد",
+  "teams.drawer.firstAgent": "أنشئ وكيلاً لكل نوع من العمل، مثل التصميم أو البرمجة. ولكل وكيل محادثاته الخاصة.",
+  "teams.drawer.agentPage": "صفحة الوكيل",
+  "teams.drawer.allAgentChats": "كل المحادثات",
+  "teams.memberEditor.designer": "مصمّم",
+  "teams.memberEditor.youDesignClearInterfaces": "أنت تصمّم واجهات ومواد بصرية واضحة وسهلة الاستخدام. وتشرح اختيارات التخطيط والألوان والخطوط بإيجاز، وتتحقق من التباين والنصوص من اليمين إلى اليسار.",
+  "teams.memberEditor.skills": "المهارات",
+  "teams.memberEditor.skillsHint": "يستخدم هذا الوكيل هذه المهارات أولاً، وتبقى المهارات المثبتة الأخرى متاحة. ولا يمكن فتح ملفات المهارات بصلاحية «محادثة فقط».",
+  "teams.memberEditor.chooseSkills": "اختيار المهارات",
+  "teams.memberEditor.searchSkills": "البحث في المهارات",
+  "teams.memberEditor.noSkillsInstalled": "لا توجد مهارات مثبتة لـ {agent}. أضفها من الإعدادات ← الوكلاء.",
+  "teams.memberEditor.removeSkill": "إزالة {skill}"
  },
  "sources": {
   "storage.binSummary": "c13e39c8",
@@ -27849,6 +27864,21 @@
   "settings.setupWithAi.agentCanSetUp": "28d58e8a",
   "browser.pluginRepositories.basic": "8b07f536",
   "browser.pluginRepositories.community": "37d175f1",
-  "components.petStore.starterPets": "41e47845"
+  "components.petStore.starterPets": "41e47845",
+  "teams.teamChat.projectFolder": "ac8f7b4f",
+  "teams.teamChat.joinedGroup": "c1b9807a",
+  "teams.drawer.myAgents": "fa2c1ee2",
+  "teams.drawer.newAgent": "fbd86865",
+  "teams.drawer.firstAgent": "cf4bb44",
+  "teams.drawer.agentPage": "2cdc06ea",
+  "teams.drawer.allAgentChats": "5bf08bc",
+  "teams.memberEditor.designer": "40dabb0b",
+  "teams.memberEditor.youDesignClearInterfaces": "2eca3cf6",
+  "teams.memberEditor.skills": "93b76c62",
+  "teams.memberEditor.skillsHint": "38f54e0f",
+  "teams.memberEditor.chooseSkills": "525ea4b",
+  "teams.memberEditor.searchSkills": "81f8859a",
+  "teams.memberEditor.noSkillsInstalled": "982cca28",
+  "teams.memberEditor.removeSkill": "9279950b"
  }
 }

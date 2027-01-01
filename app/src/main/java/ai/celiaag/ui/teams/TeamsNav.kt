@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** One external request has one destination, even if Teams is already retained. */
 data class TeamsEntry(val kind: Kind, val id: String? = null) {
-    enum class Kind { HOME, MEMBER, EDIT, CHAT, TASK, NEEDS }
+    enum class Kind { HOME, MEMBER, NEW_MEMBER, EDIT, CHAT, TASK, NEEDS }
 }
 
 object TeamsNav {
@@ -29,6 +29,7 @@ object TeamsNav {
             else TeamsEntry(TeamsEntry.Kind.MEMBER, memberId)
     }
 
+    fun openNewMember() { pending.value = TeamsEntry(TeamsEntry.Kind.NEW_MEMBER) }
     fun openEdit(memberId: String) { pending.value = TeamsEntry(TeamsEntry.Kind.EDIT, memberId) }
     fun openChat(chatId: String) { pending.value = TeamsEntry(TeamsEntry.Kind.CHAT, chatId) }
     fun openTask(taskId: String) { pending.value = TeamsEntry(TeamsEntry.Kind.TASK, taskId) }

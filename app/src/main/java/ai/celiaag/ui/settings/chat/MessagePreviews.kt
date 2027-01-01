@@ -67,7 +67,10 @@ internal fun ReplySample(showStats: Boolean, showCost: Boolean, chatScale: Float
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 itemVerticalAlignment = Alignment.CenterVertically
-            ) { ReplyUsageMetrics(usage, cost, compact = false) }
+            ) {
+                ModelNameBadge(L.settings.personal.sampleModel)
+                ReplyUsageMetrics(usage, cost, compact = false)
+            }
         }
     }
 }

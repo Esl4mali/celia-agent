@@ -5,6 +5,7 @@ package ai.celiaag.ui.components
 import ai.celiaag.data.audio.ChatReadAloud
 import ai.celiaag.data.audio.ReadAloudState
 import ai.celiaag.i18n.L
+import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.ChatType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,7 +122,7 @@ internal fun ReadAloudStop(size: Dp) {
     IconButton(onClick = ChatReadAloud::stop,
         modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(size)) {
         Icon(ChatActionIcons.Stop, L.common.stop, Modifier.size(if (size < 36.dp) 16.dp else 20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            tint = MaterialTheme.colorScheme.error.copy(alpha = .85f))
     }
 }
 
@@ -141,7 +142,7 @@ fun MessageReadAloudControls(messageId: String, content: String, modifier: Modif
             modifier = modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(MessageActionSize)
         ) {
             Icon(Icons.Rounded.PlayArrow, L.components.readAloud.readAloud,
-                Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                Modifier.size(18.dp), tint = AppColors.accentAlt)
         }
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {

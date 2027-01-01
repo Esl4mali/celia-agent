@@ -606,6 +606,7 @@ fun ChatInputBar(
     DisposableEffect(overlays) {
         onDispose { overlays?.inputHeightPx = 0 }
     }
+    CompositionLocalProvider(LocalComposerStreaming provides isStreaming) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Share one bounded area for notices, pending decisions, files and both kinds
         // of queue. The field and its action row never scroll away with this column.
@@ -715,13 +716,14 @@ fun ChatInputBar(
                                 isDictationPaused = !isDictationPaused
                             }) {
                                 Icon(if (isDictationPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                    if (isDictationPaused) L.components.chatInputBar.resume else L.common.pause)
+                                    if (isDictationPaused) L.components.chatInputBar.resume else L.common.pause,
+                                    tint = if (isDictationPaused) AppColors.success else AppColors.warning)
                             }
                             IconButton(onClick = ::cancelAudioRecording, interactionSource = cancelPress) {
                                 Icon(Icons.Outlined.Close, L.components.chatInputBar.cancelRecording, tint = MaterialTheme.colorScheme.error)
                             }
                             IconButton(onClick = ::stopLiveDictation) {
-                                Icon(Icons.Default.Stop, L.components.chatInputBar.stopDictation)
+                                Icon(Icons.Default.Stop, L.components.chatInputBar.stopDictation, tint = AppColors.info)
                             }
                         }
                     }
@@ -757,6 +759,7 @@ fun ChatInputBar(
                 }
             }
         }
+    }
     }
 }
 
@@ -799,10 +802,11 @@ private fun RecordingControls(
         }
         IconButton(onPause, Modifier.weight(1f)) {
             Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                if (paused) L.components.chatInputBar.resume else L.common.pause)
+                if (paused) L.components.chatInputBar.resume else L.common.pause,
+                tint = if (paused) AppColors.success else AppColors.warning)
         }
         IconButton(onAttach, Modifier.weight(1f)) {
-            Icon(Icons.Default.Stop, L.components.chatInputBar.stopAttach)
+            Icon(Icons.Default.Stop, L.components.chatInputBar.stopAttach, tint = AppColors.info)
         }
         if (onStopAgent != null) {
             ComposerButton(ComposerAction.Stop, null, false, Modifier.weight(1f).height(48.dp), onStopAgent)

@@ -4,13 +4,19 @@ package ai.celiaag.ui.components
 
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.i18n.L
+import ai.celiaag.theme.AppColors
+import ai.celiaag.ui.foundation.LocalReducedMotion
 import ai.celiaag.ui.navigation.LocalWindowNavigation
 import ai.celiaag.ui.settings.settingsSection
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.IconButton
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -52,17 +59,27 @@ internal data class ControlsButtonState(val agent: AgentKind, val indicator: Col
 
 @Composable
 internal fun Sliders(state: ControlsButtonState, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val iconTint by animateColorAsState(
+        state.indicator?.let { lerp(it, colors.onSurface, .35f) } ?: colors.onSurface.copy(alpha = .83f),
+        tween(180), label = "Sliders tint"
+    )
     Box(modifier.size(24.dp)) {
         Icon(
             rememberSymbolPainter(MiuixIcons.Symbol.Tune), null, Modifier.fillMaxSize(),
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .83f)
+            tint = iconTint
         )
         state.indicator?.let { tint ->
             val color by animateColorAsState(tint, tween(160), label = "Agent mode")
+            val dotAlpha = if (LocalComposerStreaming.current && !LocalReducedMotion.current) {
+                rememberInfiniteTransition(label = "Sliders dot").animateFloat(
+                    .45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "Sliders dot alpha"
+                ).value
+            } else 1f
             Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(9.dp)
-                    .background(color, CircleShape)
-                    .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                    .background(color.copy(alpha = dotAlpha), CircleShape)
+                    .border(1.5.dp, colors.surfaceContainer, CircleShape)
             )
         }
     }
@@ -171,13 +188,14 @@ internal fun AgentControlMenu(
             ChatMenuDivider()
             menu.Action(
                 L.chat.promptNav.prompts, Icons.Filled.FormatListNumbered,
+                tint = AppColors.accentIndigo,
                 onLongClickLabel = L.chat.promptNav.showArrows,
                 onLongClick = {
                     choices.prompts.arrowsOn = true
                 }
             ) { choices.prompts.openList(fromCounter = false) }
         }
-        menu.Action(L.common.settings, Icons.Outlined.Settings) {
+        menu.Action(L.common.settings, Icons.Outlined.Settings, tint = AppColors.info) {
             navigation.settings(agent.settingsSection)
         }
     }
@@ -219,7 +237,7 @@ internal class AgentMenuScope(
             }
             val feedback = LocalHapticFeedback.current
             val text = if (value.isNullOrBlank()) title else "$title $value"
-            AgentControlChip(chip, icon, text, anchor = anchor) {
+            AgentControlChip(chip, icon, text, accent = tint, anchor = anchor) {
                 feedback.performHapticFeedback(HapticFeedbackType.ContextClick)
                 if (chip == ChipOrder.Context) choices.contextChip = anchor
                 onClick()

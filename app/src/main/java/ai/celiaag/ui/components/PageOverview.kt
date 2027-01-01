@@ -263,6 +263,21 @@ internal fun overviewPage(id: String): OverviewPage? = when (id.lowercase()) {
     else -> null
 }
 
+@Composable
+internal fun pageAccentColor(id: String): Color = when (id.lowercase()) {
+    "chat" -> MaterialTheme.colorScheme.primary
+    "ide" -> AppColors.info
+    "terminal" -> AppColors.accentTeal
+    "browser" -> AppColors.accentIndigo
+    "notes" -> AppColors.accentAlt
+    "files" -> AppColors.warning
+    "run" -> AppColors.success
+    "private" -> AppColors.danger
+    "network" -> AppColors.accentPink
+    "teams" -> AppColors.accentIndigo
+    else -> MaterialTheme.colorScheme.primary
+}
+
 private data class PageStatus(val text: String, val live: Boolean = false)
 
 /** The overview's layouts (the header's switch and Settings → Appearance): id, name, icon. The first is the default. */
@@ -755,7 +770,7 @@ private fun PageCard(
             ) {
                 Icon(
                     page.icon, null, Modifier.size(if (fit) 14.dp else 16.dp),
-                    tint = if (isCurrent) colors.primary else colors.onSurface.copy(alpha = .76f)
+                    tint = if (isCurrent) pageAccentColor(page.id) else pageAccentColor(page.id).copy(alpha = .78f)
                 )
                 Text(
                     page.label, fontSize = if (fit) 12.sp else 14.sp, lineHeight = if (fit) 16.sp else 19.sp,

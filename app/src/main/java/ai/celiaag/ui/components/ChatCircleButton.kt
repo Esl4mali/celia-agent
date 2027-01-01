@@ -150,8 +150,12 @@ internal fun ChatDrawerButton(
 internal val NewChatIcon: ImageVector get() = Icons.Outlined.AddComment
 
 @Composable
-internal fun NewChatButton(onClick: () -> Unit, backdrop: Backdrop? = LocalChatPage.current) {
+internal fun NewChatButton(
+    onClick: () -> Unit,
+    backdrop: Backdrop? = LocalChatPage.current,
+    tint: Color = MaterialTheme.colorScheme.primary
+) {
     ChatHeaderButton(onClick, backdrop) {
-        Icon(NewChatIcon, L.chat.screen.newChat, Modifier.size(NewChatIconSize), tint = MaterialTheme.colorScheme.onSurface)
+        Icon(NewChatIcon, L.chat.screen.newChat, Modifier.size(NewChatIconSize), tint = tint)
     }
 }

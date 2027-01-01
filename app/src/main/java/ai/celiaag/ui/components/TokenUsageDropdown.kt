@@ -5,6 +5,7 @@ package ai.celiaag.ui.components
 import ai.celiaag.data.preferences.ReplyCostSetting
 import ai.celiaag.domain.model.TokenUsage
 import ai.celiaag.i18n.L
+import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.ChatType
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -15,6 +16,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.DataUsage
@@ -39,7 +41,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-fun shortModelName(model: String): String = model.substringAfterLast('/').removePrefix("claude-")
+fun shortModelName(model: String): String {
+    val name = model.substringAfterLast('/').removePrefix("claude-")
+    return if (name.startsWith("MODEL_", ignoreCase = true)) {
+        name.substring(6).split('_').filter { it.isNotBlank() }
+            .joinToString(" ") { part -> part.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() } }
+            .ifBlank { name }
+    } else name
+}
+
+internal fun resolvedReplyModel(usage: TokenUsage?, modelName: String?, modelId: String?): String? =
+    usage?.model?.takeIf { it.isNotBlank() }
+        ?: modelName?.takeIf { it.isNotBlank() }
+        ?: modelId?.takeIf { it.isNotBlank() }
+
+@Composable
+internal fun modelAccentColor(model: String): Color = when {
+    model.contains("claude", ignoreCase = true) ||
+        model.contains("sonnet", ignoreCase = true) ||
+        model.contains("opus", ignoreCase = true) ||
+        model.contains("haiku", ignoreCase = true) -> ClaudeAccent
+    model.contains("gemini", ignoreCase = true) -> AgyAccent
+    model.contains("gpt", ignoreCase = true) ||
+        model.contains("codex", ignoreCase = true) ||
+        Regex("""\bo[1-9]\b""", RegexOption.IGNORE_CASE).containsMatchIn(model) -> CodexAccent
+    model.contains("deepseek", ignoreCase = true) -> DshAccent
+    else -> MaterialTheme.colorScheme.primary
+}
 
 private fun grouped(n: Number): String = String.format(Locale.US, "%,d", n)
 
@@ -86,22 +114,29 @@ internal fun TokenUsageTelemetryPill(
     val label = replyUsageLabel(usage, cost, model)
     val visual: @Composable () -> Unit = {
         Row(
-            Modifier.heightIn(min = 28.dp).padding(horizontal = 7.dp),
+            Modifier.heightIn(min = 28.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            ReplyUsageMetrics(usage, cost, compact)
-            if (!compact && model != null) {
-                Text(shortModelName(model), Modifier.weight(1f, fill = false), style = metricStyle,
-                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (model != null) {
+                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+                Text(
+                    shortModelName(model),
+                    Modifier.widthIn(max = if (compact) 136.dp else 180.dp),
+                    style = metricStyle.copy(fontWeight = FontWeight.Medium),
+                    color = colors.onSurface.copy(alpha = .82f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text("·", style = metricStyle, color = colors.onSurfaceVariant.copy(alpha = .6f))
             }
+            ReplyUsageMetrics(usage, cost, compact)
             Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
         }
     }
     Box {
         Box(
-            Modifier.chatAnchor(anchor, 8.dp, active = open)
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (open) colors.onSurface.copy(alpha = .06f) else Color.Transparent)
+            Modifier.chatAnchor(anchor, 10.dp, active = open)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.onSurface.copy(alpha = if (open) .09f else .045f))
                 .clickable(role = Role.Button, onClickLabel = L.common.details) {
                     feedback.performHapticFeedback(HapticFeedbackType.ContextClick)
                     open = true
@@ -121,6 +156,28 @@ internal fun TokenUsageTelemetryPill(
     }
 }
 
+@Composable
+internal fun ModelNameBadge(model: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.heightIn(min = 24.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.onSurface.copy(alpha = .045f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+        Text(
+            shortModelName(model),
+            Modifier.widthIn(max = 180.dp),
+            style = metricStyle.copy(fontWeight = FontWeight.Medium),
+            color = colors.onSurface.copy(alpha = .82f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 /** Use the same ordered metrics in the reply and its inert, wrapping Settings sample. */
 internal fun replyUsageLabel(usage: TokenUsage, cost: String?, model: String?) =
     buildList {
@@ -136,19 +193,23 @@ internal fun replyUsageLabel(usage: TokenUsage, cost: String?, model: String?) =
 internal fun ReplyUsageMetrics(usage: TokenUsage, cost: String?, compact: Boolean) {
     val colors = MaterialTheme.colorScheme
     if (usage.isEstimated) Text("≈", style = metricStyle, color = colors.onSurfaceVariant)
-    UsageMetric(Icons.Outlined.ArrowDownward, compactTokens(usage.promptTokens))
-    UsageMetric(Icons.Outlined.ArrowUpward, compactTokens(usage.outputTokens))
-    if (usage.cachedTokens > 0) UsageMetric(Icons.Outlined.Bolt, compactTokens(usage.cachedTokens))
-    if (!compact && usage.durationMs > 0) UsageMetric(Icons.Outlined.Schedule, formatDuration(usage.durationMs))
+    UsageMetric(Icons.Outlined.ArrowDownward, compactTokens(usage.promptTokens), AppColors.info)
+    UsageMetric(Icons.Outlined.ArrowUpward, compactTokens(usage.outputTokens), AppColors.success)
+    if (usage.cachedTokens > 0) UsageMetric(Icons.Outlined.Bolt, compactTokens(usage.cachedTokens), AppColors.warning)
+    if (!compact && usage.durationMs > 0) UsageMetric(Icons.Outlined.Schedule, formatDuration(usage.durationMs), AppColors.accentAlt)
     if (cost != null) Text(cost, style = metricStyle, color = colors.primary, maxLines = 1)
 }
 
 @Composable
-internal fun UsageMetric(icon: ImageVector, value: String) {
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+internal fun UsageMetric(
+    icon: ImageVector,
+    value: String,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    val textInk = MaterialTheme.colorScheme.onSurface.copy(alpha = .78f)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Icon(icon, null, Modifier.size(14.dp), tint = ink)
-        Text(value, style = metricStyle, color = ink, maxLines = 1)
+        Icon(icon, null, Modifier.size(14.dp), tint = iconTint)
+        Text(value, style = metricStyle, color = textInk, maxLines = 1)
     }
 }
 

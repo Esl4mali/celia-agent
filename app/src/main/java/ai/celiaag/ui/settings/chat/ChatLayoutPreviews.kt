@@ -12,6 +12,7 @@ import ai.celiaag.ui.chat.HeaderLayout
 import ai.celiaag.ui.chat.chatDrawingInsets
 import ai.celiaag.ui.chat.eligibleHeaderItems
 import ai.celiaag.ui.chat.headerLayout
+import ai.celiaag.ui.chat.shortcutColor
 import ai.celiaag.ui.components.*
 import ai.celiaag.ui.drawer.*
 import ai.celiaag.ui.settings.SettingsSection
@@ -118,7 +119,7 @@ private fun HeaderGlyph(item: String?) {
         Box(Modifier.size(ChatActionCircle).solidChatCircle(), contentAlignment = Alignment.Center) {
             Icon(if (item == null) Icons.Default.Menu else headerShortcutIcon(item), null,
                 Modifier.size(if (item == "newchat") NewChatIconSize else ChatActionIcon),
-                tint = MaterialTheme.colorScheme.onSurface)
+                tint = if (item == null || item == "more") MaterialTheme.colorScheme.onSurface else shortcutColor(item))
         }
     }
 }
@@ -257,8 +258,9 @@ private fun NavigationStrip(navigation: BottomNavigation) {
             verticalAlignment = Alignment.CenterVertically) {
             visible.forEach { id ->
                 val icon = navigation.chats[id]?.let { chatPinIcon(it.icon) } ?: pillPageIcon(id)
+                val accent = pageAccentColor(id)
                 Icon(icon, null, Modifier.size(32.dp).padding(6.dp),
-                    tint = if (id == "chat") colors.primary else colors.onSurfaceVariant)
+                    tint = if (id == "chat") accent else accent.copy(alpha = .78f))
             }
             if (pins.size > visible.size) Text(L.settings.personal.morePages(pins.size - visible.size),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)

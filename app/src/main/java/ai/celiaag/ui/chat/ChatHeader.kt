@@ -10,7 +10,6 @@ import ai.celiaag.domain.model.Conversation
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.ChatType
-import ai.celiaag.theme.ClaudeTerracotta
 import ai.celiaag.ui.agents.AgentStatusDot
 import ai.celiaag.ui.agents.AgentStatusEntry
 import ai.celiaag.ui.agents.AgentStatusMenu
@@ -36,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -137,11 +137,10 @@ internal fun ChatHeader(
                                         if (id == "run" && running) {
                                             CircularProgressIndicator(
                                                 Modifier.size(30.dp).clearAndSetSemantics { },
-                                                color = ClaudeTerracotta, strokeWidth = 2.dp
+                                                color = AppColors.success, strokeWidth = 2.dp
                                             )
                                         }
-                                        val highlight = id == "telemetry" || (id == "run" && running)
-                                        Icon(shortcutIcon(id), label(id), Modifier.size(ChatActionIcon), tint = if (highlight) ClaudeTerracotta else ink)
+                                        Icon(shortcutIcon(id), label(id), Modifier.size(ChatActionIcon), tint = shortcutColor(id, running))
                                     }
                                 }
                             }
@@ -240,6 +239,17 @@ internal fun shortcutIcon(id: String): ImageVector = when (id) {
     "fullscreen" -> Icons.AutoMirrored.Outlined.OpenInNew
     "telemetry" -> Icons.Outlined.Analytics
     else -> Icons.Outlined.Terminal
+}
+
+@Composable
+internal fun shortcutColor(id: String, running: Boolean = false): Color = when (id) {
+    "newchat" -> MaterialTheme.colorScheme.primary
+    "telemetry" -> AppColors.primary
+    "minimize" -> AppColors.accentPink
+    "fullscreen" -> AppColors.info
+    "run" -> if (running) AppColors.success else pageAccentColor(id)
+    "ide", "terminal", "browser", "notes", "files" -> pageAccentColor(id)
+    else -> MaterialTheme.colorScheme.onSurface
 }
 
 @Composable

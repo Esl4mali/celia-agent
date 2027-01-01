@@ -1,29 +1,31 @@
 package ai.celiaag.ui.components
 
 import ai.celiaag.domain.model.AgentKind
-import ai.celiaag.theme.AppColors
-import androidx.compose.foundation.Canvas
+import ai.celiaag.ui.foundation.LocalReducedMotion
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -95,15 +97,10 @@ internal fun QuickControl(
     // Switches and secondary actions stay in the options menu.
     if (order !in QuickOrder || onClick == null) return
     val colors = MaterialTheme.colorScheme
+    val streaming = LocalComposerStreaming.current
     val used = if (order == ChipOrder.Context) contextFraction(text) else null
-    // Each control keeps its own colour, so the three are told apart at a glance.
-    val tint = readableTint(when {
-        (used ?: 0f) >= .92f -> colors.error
-        (used ?: 0f) >= .75f -> AppColors.warning
-        order == ChipOrder.Context -> AppColors.accentTeal
-        order == ChipOrder.Effort -> AppColors.accentAlt
-        else -> accent
-    }, colors.surface)
+    val rawTint = if (order == ChipOrder.Context) contextLevelColor(used) else accent
+    val tint by animateColorAsState(readableTint(rawTint, colors.surface), tween(200), label = "Quick control tint")
     Box(
         Modifier.layoutId(order).width(48.dp).height(48.dp)
             .then(if (anchor == null) Modifier else Modifier.chatAnchor(anchor, 14.dp))
@@ -113,18 +110,14 @@ internal fun QuickControl(
     ) {
         Box(Modifier.size(28.dp).background(tint.copy(alpha = .13f), CircleShape))
         if (order == ChipOrder.Context) {
-            val track = colors.onSurface.copy(alpha = .22f)
-            Canvas(Modifier.size(17.dp)) {
-                val line = 2.5.dp.toPx()
-                val inset = Offset(line / 2, line / 2)
-                val area = Size(size.width - line, size.height - line)
-                drawArc(track, 0f, 360f, false, inset, area, style = Stroke(line))
-                if (used != null && used > 0f) {
-                    drawArc(tint, -90f, 360f * used, false, inset, area, style = Stroke(line, cap = StrokeCap.Round))
-                }
-            }
+            ContextRingIcon(used, size = 17.dp, strokeWidth = 2.4.dp, live = streaming)
         } else {
-            Icon(icon, null, Modifier.size(18.dp), tint = tint)
+            val pulse = if (order == ChipOrder.Effort && streaming && !LocalReducedMotion.current) {
+                rememberInfiniteTransition(label = "Effort pulse").animateFloat(
+                    .55f, 1f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "Effort alpha"
+                ).value
+            } else 1f
+            Icon(icon, null, Modifier.size(18.dp), tint = tint.copy(alpha = tint.alpha * pulse))
         }
     }
 }

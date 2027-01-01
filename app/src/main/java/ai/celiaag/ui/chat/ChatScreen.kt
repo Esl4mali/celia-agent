@@ -475,6 +475,12 @@ fun ChatScreen(
     val selectedModelId by viewModel.selectedModelId.collectAsState()
     val availableModels by viewModel.availableModels.collectAsState()
     val enabledModels by viewModel.enabledModels.collectAsState()
+    val modelNameById = remember(availableModels, enabledModels) {
+        buildMap {
+            availableModels.forEach { put(it.id, it.displayName) }
+            enabledModels.forEach { put(it.id, it.displayName) }
+        }
+    }
     val isRefreshingModels by viewModel.isRefreshingModels.collectAsState()
     val quotas by viewModel.quotas.collectAsState()
     val summarizingModelName by viewModel.summarizingModelName.collectAsState()
@@ -3483,6 +3489,7 @@ fun ChatScreen(
                                     AssistantMessageFooter(
                                         message = feedItem.message,
                                         showStats = showMessageStats,
+                                        modelName = feedItem.message.modelId?.let { modelNameById[it] ?: it },
                                         visible = answerMotion == null || feedItem.message.id != answerMotion.id || answerMotion.ready,
                                         isDevModeEnabled = isDevModeEnabled,
                                         canRetry = !isReadOnlyChat,

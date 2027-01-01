@@ -5,7 +5,12 @@ import ai.celiaag.domain.model.ModelQuota
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.ChatType
+import ai.celiaag.ui.foundation.LocalReducedMotion
 import androidx.compose.animation.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,7 +116,7 @@ internal fun ComposerActions(
                         var open by remember(anchor) { mutableStateOf(false) }
                         IconButton({ open = true }, Modifier.size(button).chatAnchor(anchor, button / 2)) {
                             Icon(Icons.Default.MoreHoriz, "$callLabel, $dictateLabel", Modifier.size(24.dp).chatAnchorContent(anchor),
-                                tint = if (callActive) colors.primary else colors.onSurface)
+                                tint = if (callActive) AppColors.success else AppColors.accentTeal)
                         }
                         ChatDropdownMenu(anchor, open, { open = false }, visual = { Icon(Icons.Default.MoreHoriz, null) }) {
                             ChatMenuRow(callLabel, Icons.Rounded.HeadsetMic, active = callActive) { open = false; call() }
@@ -119,14 +124,19 @@ internal fun ComposerActions(
                         }
                     } else {
                         if (call != null) {
+                            val callAlpha = if (callActive && !LocalReducedMotion.current) {
+                                rememberInfiniteTransition(label = "Voice call").animateFloat(
+                                    .55f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "Voice call alpha"
+                                ).value
+                            } else 1f
                             IconButton(call, Modifier.size(button).semantics { if (callActive) stateDescription = L.common.active }) {
                                 Icon(Icons.Rounded.HeadsetMic, callLabel, Modifier.size(24.dp),
-                                    tint = if (callActive) colors.primary else colors.onSurfaceVariant)
+                                    tint = if (callActive) AppColors.success.copy(alpha = callAlpha) else AppColors.accentTeal)
                             }
                         }
                         if (dictate != null) {
                             IconButton(dictate, Modifier.size(button)) {
-                                Icon(Icons.Rounded.GraphicEq, dictateLabel, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
+                                Icon(Icons.Rounded.GraphicEq, dictateLabel, Modifier.size(24.dp), tint = AppColors.accentAlt)
                             }
                         }
                     }
@@ -181,15 +191,19 @@ internal fun ComposerButton(
     val fill by animateColorAsState(
         when {
             muted -> colors.onSurface.copy(alpha = if (colors.surface.luminance() < .5f) .10f else .06f)
-            action == ComposerAction.Stop -> colors.onSurface
+            action == ComposerAction.Stop -> colors.error
             warning -> AppColors.warning
+            action == ComposerAction.Queue -> AppColors.info
+            action == ComposerAction.Record || action == ComposerAction.Transcribe -> AppColors.accentAlt
             else -> colors.primary
         }, tween(160), label = "Composer action"
     )
     val ink = when {
         muted -> colors.onSurfaceVariant
-        action == ComposerAction.Stop -> colors.surface
-        warning -> if (AppColors.warning.luminance() > .18f) Color.Black else Color.White
+        action == ComposerAction.Stop -> colors.onError
+        warning -> if (AppColors.warning.luminance() > .25f) Color.Black else Color.White
+        action == ComposerAction.Queue -> if (AppColors.info.luminance() > .35f) Color.Black else Color.White
+        action == ComposerAction.Record || action == ComposerAction.Transcribe -> if (AppColors.accentAlt.luminance() > .35f) Color.Black else Color.White
         else -> colors.onPrimary
     }
     val label = when (action) {
@@ -243,7 +257,7 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
     ) {
         val stacked = left != null && pct != null && maxWidth < with(density) { 154.sp.toDp() }
         val showChevron = maxWidth >= with(density) { 96.sp.toDp() }
-        val showIcon = maxWidth >= with(density) { 190.sp.toDp() }
+        val showIcon = maxWidth >= with(density) { 136.sp.toDp() }
         @Composable
         fun QuotaLabel() {
             if (quota != null && left != null && pct != null) {
@@ -261,7 +275,12 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (showIcon) {
-                Icon(Icons.Outlined.AutoAwesome, null, tint = familyColor, modifier = Modifier.size(15.dp))
+                val sparkAlpha = if (LocalComposerStreaming.current && !LocalReducedMotion.current) {
+                    rememberInfiniteTransition(label = "Model sparkle").animateFloat(
+                        .5f, 1f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "Model sparkle alpha"
+                    ).value
+                } else 1f
+                Icon(Icons.Outlined.AutoAwesome, null, tint = familyColor.copy(alpha = familyColor.alpha * sparkAlpha), modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(5.dp))
             }
             Column(Modifier.weight(1f, fill = false)) {

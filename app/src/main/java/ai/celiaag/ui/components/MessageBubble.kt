@@ -316,14 +316,18 @@ fun MessageBubble(
                     ) {
                         // Token & Cache Telemetry Badge (Displayed just above action icons)
                         val usage = message.tokenUsage
+                        val resolvedModel = resolvedReplyModel(usage, null, message.modelId ?: modelId)
                         if (showStats && usage != null) {
                             val payloadToShow = message.rawContent ?: message.rawPayload
                             TokenUsageTelemetryPill(
-                                messageId = message.id, usage = usage, modelId = message.modelId,
+                                messageId = message.id, usage = usage, modelId = resolvedModel,
                                 onViewPayload = if (!payloadToShow.isNullOrBlank() && onViewRawPayload != null) {
                                     { onViewRawPayload(payloadToShow) }
                                 } else null
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
+                        } else if (showStats && resolvedModel != null) {
+                            ModelNameBadge(resolvedModel)
                             Spacer(modifier = Modifier.height(4.dp))
                         }
 
@@ -339,7 +343,7 @@ fun MessageBubble(
                                 Icon(
                                     imageVector = Icons.Outlined.ContentCopy,
                                     contentDescription = L.components.messageBubble.copyMessage,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = ai.celiaag.theme.AppColors.info,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -360,7 +364,7 @@ fun MessageBubble(
                                 Icon(
                                     imageVector = Icons.Outlined.Refresh,
                                     contentDescription = L.components.messageBubble.regenerateResponse,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                                    tint = ai.celiaag.theme.AppColors.warning,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -815,6 +819,7 @@ fun AssistantMessageFooter(
     canRetry: Boolean = true,
     /** The token, cache and time stats alongside the actions (Settings → Appearance). */
     showStats: Boolean = true,
+    modelName: String? = null,
     modifier: Modifier = Modifier,
     visible: Boolean = true
 ) {
@@ -838,7 +843,7 @@ fun AssistantMessageFooter(
             MessageAction(
                 if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
                 if (copied) L.common.copied else L.components.messageBubble.copyMessage,
-                tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (copied) ai.celiaag.theme.AppColors.success else ai.celiaag.theme.AppColors.info,
                 onClick = copyReply
             )
 
@@ -849,7 +854,8 @@ fun AssistantMessageFooter(
 
             // a mistaken tap must not replace the reply: ask first
             var confirmRetry by remember { mutableStateOf(false) }
-            if (canRetry) MessageAction(ChatActionIcons.Refresh, L.components.messageBubble.regenerateResponse) { confirmRetry = true }
+            if (canRetry) MessageAction(ChatActionIcons.Refresh, L.components.messageBubble.regenerateResponse,
+                tint = ai.celiaag.theme.AppColors.warning) { confirmRetry = true }
             if (confirmRetry) {
                 AlertDialog(
                     onDismissRequest = { confirmRetry = false },
@@ -874,7 +880,8 @@ fun AssistantMessageFooter(
 
             val payloadToShow = message.rawContent ?: message.rawPayload
             if (isDevModeEnabled && !payloadToShow.isNullOrBlank()) {
-                MessageAction(Icons.Outlined.DataObject, L.components.messageBubble.viewRawRequestPayload) {
+                MessageAction(Icons.Outlined.DataObject, L.components.messageBubble.viewRawRequestPayload,
+                    tint = ai.celiaag.theme.AppColors.accentTeal) {
                     onViewRawPayload?.invoke(payloadToShow)
                 }
             }
@@ -884,14 +891,17 @@ fun AssistantMessageFooter(
                     tint = ClaudeTerracotta, onClick = onShowArtifacts)
             }
             val usage = message.tokenUsage
+            val resolvedModel = resolvedReplyModel(usage, modelName, message.modelId)
             if (showStats && usage != null) {
                 TokenUsageTelemetryPill(
-                    messageId = message.id, usage = usage, modelId = message.modelId,
+                    messageId = message.id, usage = usage, modelId = resolvedModel,
                     compact = true,
                     onViewPayload = if (!payloadToShow.isNullOrBlank() && onViewRawPayload != null) {
                         { onViewRawPayload(payloadToShow) }
                     } else null
                 )
+            } else if (showStats && resolvedModel != null) {
+                ModelNameBadge(resolvedModel)
             }
         }
     }

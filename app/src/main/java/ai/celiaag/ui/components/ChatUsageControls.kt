@@ -4,10 +4,23 @@ import ai.celiaag.domain.model.ChatMessage
 import ai.celiaag.domain.model.RequestUsage
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
+import ai.celiaag.ui.foundation.LocalReducedMotion
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +34,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -32,25 +53,121 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.util.Locale
 
+internal enum class ContextLevel { Idle, Low, Medium, High, Critical }
+
+internal fun contextLevel(fraction: Float?): ContextLevel = when {
+    fraction == null || fraction <= 0f -> ContextLevel.Idle
+    fraction >= .90f -> ContextLevel.Critical
+    fraction >= .75f -> ContextLevel.High
+    fraction >= .50f -> ContextLevel.Medium
+    else -> ContextLevel.Low
+}
+
+@Composable
+internal fun contextLevelColor(fraction: Float?): Color {
+    val colors = MaterialTheme.colorScheme
+    return when (contextLevel(fraction)) {
+        ContextLevel.Idle -> colors.onSurfaceVariant
+        ContextLevel.Low -> AppColors.success
+        ContextLevel.Medium -> AppColors.warning
+        ContextLevel.High -> lerp(AppColors.warning, colors.error, .5f)
+        ContextLevel.Critical -> colors.error
+    }
+}
+
+internal enum class CacheState { Active, Expiring, Expired, Inactive }
+
+internal fun cacheState(usage: RequestUsage, nowMs: Long): CacheState {
+    if (usage.compacted) return CacheState.Inactive
+    val remaining = usage.remainingCacheMs(nowMs)
+    return when {
+        remaining != null && remaining > 60_000L -> CacheState.Active
+        remaining != null && remaining > 0L -> CacheState.Expiring
+        remaining != null -> CacheState.Expired
+        usage.cacheRead > 0 || usage.cacheWrite > 0 -> CacheState.Active
+        else -> CacheState.Inactive
+    }
+}
+
+@Composable
+internal fun ContextRingIcon(
+    fraction: Float?,
+    size: Dp,
+    strokeWidth: Dp,
+    live: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val level = contextLevel(fraction)
+    val reduced = LocalReducedMotion.current
+    val tint by animateColorAsState(contextLevelColor(fraction), tween(240), label = "Context color")
+    val sweep by animateFloatAsState((fraction ?: 0f).coerceIn(0f, 1f), tween(300), label = "Context sweep")
+    val animate = !reduced && (live || level == ContextLevel.Critical)
+    val orbitAngle: Float
+    val pulseAlpha: Float
+    if (animate) {
+        val transition = rememberInfiniteTransition(label = "Context ring live")
+        orbitAngle = if (live) {
+            transition.animateFloat(
+                0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "Context orbit"
+            ).value
+        } else 0f
+        pulseAlpha = transition.animateFloat(
+            if (level == ContextLevel.Critical) .55f else .62f, 1f,
+            infiniteRepeatable(tween(if (level == ContextLevel.Critical) 700 else 900), RepeatMode.Reverse),
+            label = "Context pulse"
+        ).value
+    } else {
+        orbitAngle = 0f
+        pulseAlpha = 1f
+    }
+    val track = colors.onSurface.copy(alpha = if (sweep > 0f) .18f else .26f)
+    Canvas(modifier.size(size)) {
+        val line = strokeWidth.toPx()
+        val inset = Offset(line / 2, line / 2)
+        val area = Size(this.size.width - line, this.size.height - line)
+        drawArc(track, 0f, 360f, false, inset, area, style = Stroke(line))
+        if (sweep > 0f) {
+            drawArc(
+                tint.copy(alpha = if (animate) pulseAlpha else 1f),
+                -90f, 360f * sweep, false, inset, area,
+                style = Stroke(line, cap = StrokeCap.Round)
+            )
+            if (level == ContextLevel.Critical) {
+                drawCircle(tint.copy(alpha = pulseAlpha), radius = line * .65f)
+            }
+        } else if (live && !reduced) {
+            drawArc(
+                colors.primary.copy(alpha = .75f),
+                orbitAngle - 90f, 72f, false, inset, area,
+                style = Stroke(line, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
 internal class UsageControls(
     val context: String,
     val fraction: Double?,
     val cache: String,
     val openContext: () -> Unit,
-    val openCache: () -> Unit
+    val openCache: () -> Unit,
+    val cacheState: CacheState = CacheState.Inactive
 )
 
 @Composable
 internal fun AgentMenuScope.UsageActions(controls: UsageControls) {
     val colors = MaterialTheme.colorScheme
-    val tint = when {
-        (controls.fraction ?: 0.0) >= .92 -> colors.error
-        (controls.fraction ?: 0.0) >= .75 -> AppColors.warning
-        else -> colors.onSurfaceVariant
+    val tint = contextLevelColor(controls.fraction?.toFloat())
+    val (cacheIcon, cacheTint) = when (controls.cacheState) {
+        CacheState.Active -> Icons.Outlined.Bolt to AppColors.success
+        CacheState.Expiring -> Icons.Outlined.Timer to AppColors.warning
+        CacheState.Expired -> Icons.Outlined.HourglassEmpty to colors.error
+        CacheState.Inactive -> Icons.Outlined.Timer to colors.onSurfaceVariant
     }
     Action(L.local.chatUi.context, Icons.Outlined.DataUsage, controls.context, tint,
         chip = ChipOrder.Context, onClick = controls.openContext)
-    Action(L.claude.chatControls.promptCache, Icons.Outlined.Timer, controls.cache,
+    Action(L.claude.chatControls.promptCache, cacheIcon, controls.cache, cacheTint,
         chip = ChipOrder.Extra, onClick = controls.openCache)
 }
 
@@ -180,7 +297,7 @@ internal fun rememberUsageControls(
     }
     return UsageControls(
         (if (usage.estimated && usage.used > 0) "≈" else "") + contextLabel, fraction, cacheLabel,
-        onOpenContext ?: { showContext = true }, { showCache = true }
+        onOpenContext ?: { showContext = true }, { showCache = true }, cacheState(usage, now)
     )
 }
 

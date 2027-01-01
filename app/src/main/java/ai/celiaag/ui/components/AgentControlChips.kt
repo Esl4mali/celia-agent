@@ -2,7 +2,10 @@ package ai.celiaag.ui.components
 
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.i18n.L
+import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.ChatType
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -52,6 +55,9 @@ internal val ControlChipHeight = 48.dp
 /** True while the controls are drawn as icons inside the composer. */
 internal val LocalQuickControls = compositionLocalOf { false }
 
+/** True while the composer's active chat is streaming a reply. */
+internal val LocalComposerStreaming = compositionLocalOf { false }
+
 // Keep the sliders menu's order intact. Direct controls put frequently changed values first.
 internal enum class ChipOrder { Effort, Toggle, Context, Mode, Extra }
 
@@ -93,14 +99,40 @@ internal fun AgentControlChip(
         return
     }
     val colors = MaterialTheme.colorScheme
-    val highlighted = checked == true
-    val ink = when (checked) {
-        true -> lerp(accent, colors.onSurface, .45f)
+    val isContext = order == ChipOrder.Context
+    val used = if (isContext) contextFraction(text) else null
+    val level = contextLevel(used)
+    val contextActive = used != null && used > 0f
+    val ctxColor by animateColorAsState(contextLevelColor(used), tween(240), label = "Context chip color")
+    val hasAccent = accent != colors.onSurfaceVariant && accent != colors.onSurface
+    val iconTint by animateColorAsState(
+        when (checked) {
+            true -> accent
+            false -> colors.onSurfaceVariant
+            null -> if (hasAccent) accent else colors.onSurface
+        },
+        tween(200),
+        label = "Chip icon"
+    )
+    val ink = if (isContext) {
+        if (contextActive) lerp(ctxColor, colors.onSurface, .28f) else colors.onSurfaceVariant
+    } else when (checked) {
+        true -> lerp(accent, colors.onSurface, .35f)
         false -> colors.onSurfaceVariant
-        null -> colors.onSurface
+        null -> if (hasAccent) lerp(accent, colors.onSurface, .52f) else colors.onSurface
     }
-    val fill = if (highlighted) accent.copy(alpha = .12f).compositeOver(colors.surface) else colors.surface
-    val edge = if (highlighted) accent.copy(alpha = .32f) else ink.copy(alpha = .14f)
+    val fill = when {
+        isContext && contextActive -> ctxColor.copy(alpha = if (level == ContextLevel.Critical) .16f else .10f).compositeOver(colors.surface)
+        checked == true -> accent.copy(alpha = .12f).compositeOver(colors.surface)
+        checked == null && !isContext && hasAccent -> accent.copy(alpha = .08f).compositeOver(colors.surface)
+        else -> colors.surface
+    }
+    val edge = when {
+        isContext && contextActive -> ctxColor.copy(alpha = if (level == ContextLevel.Critical) .45f else .28f)
+        checked == true -> accent.copy(alpha = .32f)
+        checked == null && !isContext && hasAccent -> accent.copy(alpha = .24f)
+        else -> colors.onSurface.copy(alpha = .14f)
+    }
     val click = when {
         onClick == null -> Modifier
         checked != null -> Modifier.toggleable(checked, role = Role.Switch) { onClick() }
@@ -117,7 +149,11 @@ internal fun AgentControlChip(
                 .padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(icon, null, Modifier.size(14.dp), tint = ink)
+            if (isContext) {
+                ContextRingIcon(used, size = 14.dp, strokeWidth = 2.dp, live = LocalComposerStreaming.current)
+            } else {
+                Icon(icon, null, Modifier.size(14.dp), tint = iconTint)
+            }
             Text(text, color = ink, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
@@ -161,11 +197,11 @@ internal fun ControlChipsPreview(enabled: Boolean) {
                 maxLines = 1, horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 AgentControlChip(ChipOrder.Effort, Icons.Outlined.Speed,
-                    "${L.claude.chatControls.effort} · ${L.models.modelSelectorBottom.high}")
+                    "${L.claude.chatControls.effort} · ${L.models.modelSelectorBottom.high}", accent = AppColors.accentAlt)
                 AgentControlChip(ChipOrder.Toggle, Icons.Outlined.Lightbulb, L.common.thinking,
                     checked = true, accent = agent.accent())
                 AgentControlChip(ChipOrder.Context, Icons.Outlined.DataUsage, "${L.local.chatUi.context} 38%")
-                AgentControlChip(ChipOrder.Mode, Icons.Outlined.Shield, L.common.default)
+                AgentControlChip(ChipOrder.Mode, Icons.Outlined.Shield, L.common.default, accent = AppColors.accentTeal)
             }
             ComposerPreview()
         }
@@ -190,13 +226,13 @@ internal fun ComposerPreview() {
                 val wide = maxWidth >= 248.dp
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), null, Modifier.size(slot).padding((slot - 24.dp) / 2),
-                        tint = colors.onSurface)
+                        tint = AppColors.info)
                     if (showSliders) Box(Modifier.size(slot), contentAlignment = Alignment.Center) {
                         Sliders(ControlsButtonState(agent, null, null))
                     }
                     Box(Modifier.weight(1f)) { ComposerModelLabel(L.settings.personal.sampleModel, null, agent.accent()) }
                     if (wide) Icon(Icons.Rounded.GraphicEq, null, Modifier.size(40.dp).padding(8.dp),
-                        tint = colors.onSurfaceVariant)
+                        tint = AppColors.accentAlt)
                     Box(Modifier.size(32.dp).background(colors.onSurface.copy(alpha = .09f), CircleShape),
                         contentAlignment = Alignment.Center) {
                         Icon(rememberSymbolPainter(MiuixIcons.Symbol.Send), null, Modifier.size(17.dp),

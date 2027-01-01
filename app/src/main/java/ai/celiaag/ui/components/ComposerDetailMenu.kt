@@ -3,10 +3,11 @@
 package ai.celiaag.ui.components
 
 import ai.celiaag.i18n.L
-import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.ChatMono
 import ai.celiaag.theme.ChatType
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -110,11 +111,7 @@ internal fun ContextDropdown(
 internal fun ContextMeter(summary: String, fraction: Double) {
     val colors = MaterialTheme.colorScheme
     val fill by animateFloatAsState(fraction.toFloat().coerceIn(0f, 1f), label = "Context usage")
-    val tint = when {
-        fraction >= .92 -> colors.error
-        fraction >= .75 -> AppColors.warning
-        else -> colors.primary
-    }
+    val tint by animateColorAsState(contextLevelColor(fraction.toFloat()), tween(240), label = "Context meter color")
     Text(summary, style = ChatType.section, color = colors.onSurface)
     Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(colors.onSurface.copy(alpha = .09f))) {
         Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(tint, CircleShape))

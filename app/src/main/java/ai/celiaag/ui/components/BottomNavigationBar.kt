@@ -11,6 +11,7 @@ import ai.celiaag.theme.LocalUiSurfaceConfig
 import ai.celiaag.ui.foundation.LocalReducedMotion
 import ai.celiaag.ui.navigation.LocalBranchActive
 import android.view.View
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -131,7 +132,7 @@ internal fun EmbeddedTabs(active: AppViewMode, modifier: Modifier = Modifier) {
         Box(Modifier.widthIn(max = nav.panelWidth).fillMaxWidth().height(nav.tabHeight)
             .padding(horizontal = TabInset).clip(RoundedCornerShape(16.dp))) {
             NavigationTabs(pages, active, nav.config.haptics, page,
-                colors.onSurface, colors.primary, nav.onOpen, nav.onOverview, selectedChat)
+                colors.onSurface, colors.primary, nav.onOpen, nav.onOverview, selectedChat, customPalette = false)
         }
     }
 }
@@ -318,7 +319,7 @@ private fun NavigationCapsule(
     val accent = if (customPalette) lerp(colors.primary, ink, .55f) else colors.primary
     Box(Modifier.widthIn(max = navigationPanelWidth(pages.size)).fillMaxWidth().height(height)
         .navigationSurface(page, surface, ink).clip(CircleShape).padding(horizontal = TabInset)) {
-        NavigationTabs(pages, active, config.haptics, page, ink, accent, onOpen, onOverview, selectedId)
+        NavigationTabs(pages, active, config.haptics, page, ink, accent, onOpen, onOverview, selectedId, customPalette)
     }
 }
 
@@ -334,7 +335,8 @@ private fun NavigationTabs(
     accent: Color,
     onOpen: (String) -> Unit,
     onOverview: (() -> Unit)?,
-    selectedId: String?
+    selectedId: String?,
+    customPalette: Boolean = false
 ) {
     if (pages.isEmpty()) return
     val index = when {
@@ -365,7 +367,7 @@ private fun NavigationTabs(
         }
         Box(Modifier.fillMaxSize().horizontalScroll(scroll, enabled = overflow)) {
             Box(Modifier.width(track).fillMaxHeight()) {
-                SlidingTabs(pages, index, scroll.takeIf { overflow }, haptics, page, ink, accent, onOpen, onOverview)
+                SlidingTabs(pages, index, scroll.takeIf { overflow }, haptics, page, ink, accent, customPalette, onOpen, onOverview)
             }
         }
     }
@@ -380,6 +382,7 @@ private fun SlidingTabs(
     page: ChatBackdrop?,
     ink: Color,
     accent: Color,
+    customPalette: Boolean,
     onOpen: (String) -> Unit,
     onOverview: (() -> Unit)?
 ) {
@@ -405,9 +408,12 @@ private fun SlidingTabs(
     val lift = animateFloatAsState(if (held) 1f else if (pressed >= 0) .55f else 0f,
         spring(.71f, 650f), label = "Tab pressure")
     val visibility = animateFloatAsState(if (active >= 0) 1f else 0f, tween(120), label = "Tab selection")
-    val edge = remember(accent) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = .48f), accent.copy(alpha = .08f),
-            accent.copy(alpha = .24f)))
+    val activeRawAccent = pages.getOrNull(active)?.let { pageAccentColor(it.id) } ?: accent
+    val activeTarget = if (customPalette) lerp(activeRawAccent, ink, .4f) else activeRawAccent
+    val activeAccent by animateColorAsState(activeTarget, tween(220), label = "Tab lens accent")
+    val edge = remember(activeAccent) {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = .48f), activeAccent.copy(alpha = .08f),
+            activeAccent.copy(alpha = .24f)))
     }
     // TalkBack reserves two-finger gestures. Offer the same overview action on
     // each real tab, without adding another destination or focus stop.
@@ -419,12 +425,12 @@ private fun SlidingTabs(
     val lens = if (page != null && pressed >= 0 && LocalUiSurfaceConfig.current.liquid != null) {
         Modifier.uiGlassPanel(page, CircleShape)
     } else Modifier
-    val gloss = remember(accent, pressed >= 0) {
+    val gloss = remember(activeAccent, pressed >= 0) {
         val down = pressed >= 0
         Brush.verticalGradient(listOf(
             Color.White.copy(alpha = if (down) .25f else .11f),
-            accent.copy(alpha = if (down) .14f else .09f),
-            accent.copy(alpha = if (down) .24f else .16f)
+            activeAccent.copy(alpha = if (down) .14f else .09f),
+            activeAccent.copy(alpha = if (down) .24f else .16f)
         ))
     }
     // One pointer owner. A hold lifts the lens, crossing a slot only previews it,
@@ -511,11 +517,13 @@ private fun SlidingTabs(
         Row(Modifier.fillMaxSize()) {
             pages.forEachIndexed { index, tab ->
                 val highlighted = active == index
-                val tint = if (highlighted) accent else ink.copy(alpha = .78f)
+                val rawTabAccent = pageAccentColor(tab.id)
+                val tabAccent = if (customPalette) lerp(rawTabAccent, ink, .4f) else rawTabAccent
+                val tint = if (highlighted) tabAccent else lerp(tabAccent, ink, .28f).copy(alpha = .82f)
                 var focused by remember { mutableStateOf(false) }
                 Box(
                     Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused = it.isFocused }
-                        .then(if (focused) Modifier.border(2.dp, accent, CircleShape) else Modifier)
+                        .then(if (focused) Modifier.border(2.dp, tabAccent, CircleShape) else Modifier)
                         .semantics { customActions = actions }
                         .selectable(selected == index, role = Role.Tab) { open(tab.id) }
                         .graphicsLayer {

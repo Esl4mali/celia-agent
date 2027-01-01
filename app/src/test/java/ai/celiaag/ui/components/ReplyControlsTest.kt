@@ -28,4 +28,15 @@ class ReplyControlsTest {
         assertEquals(.75f, readingProgress(3, 4, 14, 0), 0f)
         assertEquals(1f, readingProgress(3, 4, 40, 20), 0f)
     }
+
+    @Test fun formatsShortModelNamesAndResolvesPrecedence() {
+        assertEquals("model-id", shortModelName("example/model-id"))
+        assertEquals("sonnet-4", shortModelName("anthropic/claude-sonnet-4"))
+        assertEquals("Gemini 2.5 Pro", shortModelName("MODEL_GEMINI_2.5_PRO"))
+        assertEquals("Gemini 3 Flash", shortModelName("Gemini 3 Flash"))
+        assertEquals("usage-model", resolvedReplyModel(TokenUsage(model = "usage-model"), "display", "id"))
+        assertEquals("display", resolvedReplyModel(TokenUsage(model = ""), "display", "id"))
+        assertEquals("id", resolvedReplyModel(null, " ", "id"))
+        assertEquals(null, resolvedReplyModel(null, "", null))
+    }
 }

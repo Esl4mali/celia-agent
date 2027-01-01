@@ -155,9 +155,9 @@ private fun PersonalizationCoachCard() {
                 fontSize = 12.sp, lineHeight = 16.sp, color = muted
             )
             SettingsSwitch(
-                label = "Adaptive Profile & Coaching",
+                title = "Adaptive Profile & Coaching",
                 checked = p.enabled,
-                onCheckedChange = { next ->
+                onChange = { next ->
                     scope.launch {
                         MemoryBridgeClient.updateProfileSettings(enabled = next).onSuccess { profile = it }
                     }
@@ -166,9 +166,9 @@ private fun PersonalizationCoachCard() {
             )
             if (p.enabled) {
                 SettingsSwitch(
-                    label = "Lightweight Background Organizer",
+                    title = "Lightweight Background Organizer",
                     checked = p.bgModelEnabled,
-                    onCheckedChange = { next ->
+                    onChange = { next ->
                         scope.launch {
                             MemoryBridgeClient.updateProfileSettings(bgModelEnabled = next).onSuccess { profile = it }
                         }

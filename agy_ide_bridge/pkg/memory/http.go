@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"testing"
 )
 
 // ServeHTTP serves /api/memory/…:
@@ -46,6 +47,19 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// A separate route is essential: old bridges treat /sync as a complete replacement.
 		req.tail = route == "sync-tail"
 		res, err := m.Sync(req)
+		if err == nil && len(req.Turns) > 0 {
+			var userMsgs []string
+			for _, t := range req.Turns {
+				if t.Role == "user" {
+					if txt := strings.TrimSpace(t.content()); txt != "" {
+						userMsgs = append(userMsgs, txt)
+					}
+				}
+			}
+			if len(userMsgs) > 0 && !testing.Testing() {
+				go m.ObserveChat(normPath(req.Project), strings.ToLower(strings.TrimSpace(req.Agent)), strings.TrimSpace(req.ChatID), req.Title, userMsgs)
+			}
+		}
 		reply(w, map[string]interface{}{"applied": res.Applied, "history_file": res.HistoryFile, "need_full": res.NeedFull, "anchor_id": res.AnchorID, "revision": res.Revision, "replace": res.Replace}, err)
 	case route == "applied" && r.Method == http.MethodGet:
 		a := m.Applied(strings.TrimSpace(r.URL.Query().Get("key")))

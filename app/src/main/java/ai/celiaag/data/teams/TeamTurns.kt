@@ -432,7 +432,7 @@ internal suspend fun trackScreenTurn(
 }
 
 /** Where hidden app/team instructions go relative to a leading slash command. */
-internal enum class HiddenPlacement { FRONT, AFTER, HOLD }
+enum class HiddenPlacement { FRONT, AFTER, HOLD }
 
 internal fun isCompactCommand(text: String): Boolean {
     val trimmed = text.trimStart()

@@ -182,7 +182,8 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, initial
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    L.settings.setupWithAi.celiaCouldntAddSourceByItself(source.trim(), (reason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ".")),
+                    if (reason == null) L.settings.setupWithAi.agentCanSetUp(source.trim())
+                    else L.settings.setupWithAi.celiaCouldntAddSourceByItself(source.trim(), (reason.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ".")),
                     fontSize = 12.5.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                 )
 

@@ -21,6 +21,8 @@ import ai.celiaag.i18n.L
 data class PluginRepo(val owner: String, val name: String, val ref: String = "") {
     val slug get() = "$owner/$name"
     val label get() = if (ref.isBlank()) slug else "$slug@$ref"
+    /** The name shown for it: what the official ones hold, else [label]. The real address stays in the plugin details. */
+    val title get() = PluginRepositories.officialTitle(this) ?: label
 }
 
 /** One plugin a repository offers; [version] comes from the index, or from its manifest when the index has none. */
@@ -81,6 +83,15 @@ object PluginRepositories {
         "antigem/antigem_plugins" to "default_repo_added_antigem",
         "Dipeshkrydv/antigem_plugins" to "default_repo_added_community"
     )
+    internal fun officialTitle(repo: PluginRepo): String? = when {
+        repo.label.equals(DEFAULT_REPOS[0].first, ignoreCase = true) -> L.browser.pluginRepositories.basic
+        repo.label.equals(DEFAULT_REPOS[1].first, ignoreCase = true) -> L.browser.pluginRepositories.community
+        else -> null
+    }
+
+    /** Add-ons written for AntiGem run in Celia, so their texts are shown with the name of the app the user has. */
+    fun inCelia(text: String): String = text.replace(OLD_NAME, "Celia")
+    private val OLD_NAME = Regex("(?<![\\w./@-])antigem(?![\\w/@-]|\\.\\w)", RegexOption.IGNORE_CASE)
     private val NAME = "[A-Za-z0-9_.-]+"
 
     val repos = mutableStateListOf<PluginRepo>()

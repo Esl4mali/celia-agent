@@ -100,6 +100,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     GITLAB_REPOS({ L.settings.connections.repos }, { L.settings.connections.repoInfo }),
     APP_RESET({ L.settings.connections.reset }, { L.settings.connections.resetInfo }),
     CONNECT_PC({ L.settings.dialog.connectToPc }, { L.settings.dialog.useTheAgentsOnYourPc }),
+    DISCOVER({ L.settings.discover.title }, { L.settings.discover.subtitle }),
     AGENT_TOOLS({ L.settings.extensions.agentTools }, { L.settings.extensions.agentHint }),
     PLUGIN_REPOSITORIES({ L.settings.webViewExtensions.repositories }, { L.settings.pluginRepositoriesTab.onlyAddRepositoriesYouTrustPlugins }),
     PLUGIN_AUTHORS({ L.settings.extensions.authors }, { L.settings.pluginRepositoriesTab.allPluginDocsAndExamplesAs }),
@@ -278,7 +279,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL, AGENT_SELECTION -> AGENTS
         SERVERS, CONNECT_PC, GITHUB, GITLAB -> CONNECTIONS
         ADB_CONNECT, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV -> DEVICE_TOOLS
-        WEBVIEW_EXTENSIONS, SLASH_COMMANDS, AGENT_TOOLS -> EXTENSIONS
+        DISCOVER, WEBVIEW_EXTENSIONS, SLASH_COMMANDS, AGENT_TOOLS -> EXTENSIONS
         PLUGIN_REPOSITORIES -> WEBVIEW_EXTENSIONS
         PLUGIN_AUTHORS -> PLUGIN_REPOSITORIES
         FILE_PICKER, PROJECT_CHECKPOINTS, BACKUPS, DATA_PROTECTION -> DATA_RECOVERY

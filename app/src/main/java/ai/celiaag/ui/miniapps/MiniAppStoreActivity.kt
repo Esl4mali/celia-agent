@@ -145,7 +145,7 @@ private fun StoreScreen(catalogUrl: String, onBack: () -> Unit) {
                 title = {
                     Column {
                         Text(L.miniapps.miniAppStoreActivity.getMiniApps, modifier = Modifier.semantics { heading() })
-                        Text(catalog?.name ?: MiniAppStore.REPO, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(catalog?.name ?: L.miniapps.miniAppStore.miniApps, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.common.back) } },

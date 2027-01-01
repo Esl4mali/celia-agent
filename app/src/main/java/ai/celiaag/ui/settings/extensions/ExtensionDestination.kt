@@ -9,6 +9,7 @@ import ai.celiaag.ui.settings.SettingsSection.*
 @Composable
 internal fun ExtensionDestination(vm: ChatViewModel, nav: SettingsNavigation, section: SettingsSection) {
     when (section) {
+        DISCOVER -> DiscoverScreen(vm.enabledAgents, nav)
         WEBVIEW_EXTENSIONS, PLUGIN_REPOSITORIES -> WebViewExtensionsScreen(section, nav::open) {
             if (ai.celiaag.domain.model.AgentKind.AGY in vm.enabledAgents.value) vm.refreshMcpServers()
         }

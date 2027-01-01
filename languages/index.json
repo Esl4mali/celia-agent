@@ -19,14 +19,14 @@
    ],
    "based_on": "",
    "app_version": "1.0.0",
-   "translated": 13394,
+   "translated": 13412,
    "outdated": 0,
-   "total": 13857,
+   "total": 13875,
    "path": "languages/ar/ar.json",
    "commit": "",
-   "updated": "2026-12-25",
-   "size": 2115896,
-   "sha256": "e0857f97119c816a69216d77a520087a3313f1792f492a14eda9501040faa053"
+   "updated": "2027-01-01",
+   "size": 2118392,
+   "sha256": "619653ef56a6f8f50652a6eca600335bccc986accb71b9f6e7d25adf14d9d511"
   }
  ]
 }

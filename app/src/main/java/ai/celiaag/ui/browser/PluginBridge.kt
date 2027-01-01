@@ -77,7 +77,7 @@ object PluginBridge {
         val body = post("repo/list", JSONObject().put("repo", repo))
         val plugins = body.optJSONArray("plugins") ?: JSONArray()
         RepoListing(body.optString("title"), (0 until plugins.length()).map { i ->
-            plugins.getJSONObject(i).let { RepoPlugin(it.getString("path"), it.optString("id"), it.optString("name"), it.optString("version"), it.optString("description"), it.optString("iconUrl"),
+            plugins.getJSONObject(i).let { RepoPlugin(it.getString("path"), it.optString("id"), PluginRepositories.inCelia(it.optString("name")), it.optString("version"), PluginRepositories.inCelia(it.optString("description")), it.optString("iconUrl"),
                 it.optString("owner"), it.optString("upstream"), it.optString("author")) }
         }, body.optBoolean("fromIndex"))
     }
@@ -87,7 +87,7 @@ object PluginBridge {
         val d = post("repo/details", JSONObject().put("repo", repo).put("path", path))
         fun list(key: String) = d.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }
         RepoPluginDetails(
-            d.optString("id"), d.optString("name"), d.optString("version"), d.optString("description"), d.optString("author"),
+            d.optString("id"), PluginRepositories.inCelia(d.optString("name")), d.optString("version"), PluginRepositories.inCelia(d.optString("description")), d.optString("author"),
             d.optString("homepage"), d.optString("license"), d.optString("owner"), d.optString("upstream"),
             list("permissions").orEmpty(), list("hostPermissions").orEmpty(), list("sites").orEmpty(),
             list("tools").orEmpty(), if (d.isNull("skills")) null else list("skills"), d.optInt("files"), d.optLong("bytes"),

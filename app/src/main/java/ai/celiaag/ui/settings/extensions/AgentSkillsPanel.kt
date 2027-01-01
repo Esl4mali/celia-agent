@@ -106,15 +106,15 @@ private fun pluginHint(agent: AgentKind, kinds: List<String>): String? {
  * Not scrollable itself: put it in a scrolling column.
  */
 @Composable
-fun AgentSkillsPanel(agent: AgentKind, onEditing: (Boolean, Boolean) -> Unit = { _, _ -> }) {
+fun AgentSkillsPanel(agent: AgentKind, initialSource: String = "", onEditing: (Boolean, Boolean) -> Unit = { _, _ -> }) {
     SettingsRecords { endpoint ->
-        androidx.compose.runtime.key(agent) { AgentSkillsContent(endpoint, agent, onEditing) }
+        androidx.compose.runtime.key(agent) { AgentSkillsContent(endpoint, agent, initialSource, onEditing) }
     }
 }
 
 @Composable
 private fun AgentSkillsContent(
-    endpoint: ai.celiaag.data.files.storage.StorageEndpoint, agent: AgentKind,
+    endpoint: ai.celiaag.data.files.storage.StorageEndpoint, agent: AgentKind, initialSource: String,
     onEditing: (Boolean, Boolean) -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -129,7 +129,7 @@ private fun AgentSkillsContent(
     val busy = remember { mutableStateMapOf<String, String>() } // skill id → update | remove
     var confirmRemove by remember { mutableStateOf<AgentSkillDto?>(null) }
 
-    var source by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf(initialSource) }
     var inspecting by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf<RepoSkillsInspectResponse?>(null) }
     var findError by remember { mutableStateOf<String?>(null) }
@@ -145,7 +145,7 @@ private fun AgentSkillsContent(
             picked.clear()
         }
     }
-    androidx.compose.runtime.SideEffect { onEditing(source.isNotBlank(), installing) }
+    androidx.compose.runtime.SideEffect { onEditing(source.isNotBlank() && source != initialSource, installing) }
 
     suspend fun reload() {
         loading = true
@@ -203,6 +203,11 @@ private fun AgentSkillsContent(
                 }
             inspecting = false
         }
+    }
+
+    // a repository picked in Discover is looked up right away
+    if (initialSource.isNotBlank() && LocalSettingsReady.current) LaunchedEffect(Unit) {
+        if (found == null && findError == null) find()
     }
 
     // Give each vendor a distinct search identity even though the importer is shared.
@@ -445,7 +450,7 @@ private fun AgentSkillsContent(
 
 /** [AgentSkillsPanel] in a full-height dialog, for screens whose own list can't hold it (Antigravity's Skills tab). */
 @Composable
-fun AgentSkillsDialog(agent: AgentKind, title: String, onDismiss: () -> Unit) {
+fun AgentSkillsDialog(agent: AgentKind, title: String, initialSource: String = "", onDismiss: () -> Unit) {
     var dirty by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     val dismiss = toolDismiss(dirty, working, onDismiss)
@@ -463,7 +468,7 @@ fun AgentSkillsDialog(agent: AgentKind, title: String, onDismiss: () -> Unit) {
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AgentSkillsPanel(agent) { edited, busy -> dirty = edited; working = busy }
+                    AgentSkillsPanel(agent, initialSource) { edited, busy -> dirty = edited; working = busy }
                 }
             }
         }
@@ -476,9 +481,9 @@ fun AgentSkillsDialog(agent: AgentKind, title: String, onDismiss: () -> Unit) {
  * into ~/.gemini/config/plugins.
  */
 @Composable
-fun AgyGitHubPluginDialog(accent: Color, onInstalled: () -> Unit, onDismiss: () -> Unit) {
+fun AgyGitHubPluginDialog(accent: Color, onInstalled: () -> Unit, initial: String = "", onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var source by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf(initial) }
     var installing by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -504,7 +509,7 @@ fun AgyGitHubPluginDialog(accent: Color, onInstalled: () -> Unit, onDismiss: () 
             installing = false
         }
     }
-    val dismiss = toolDismiss(source.isNotBlank() && (output == null || failed), installing, onDismiss)
+    val dismiss = toolDismiss(source.isNotBlank() && source != initial && (output == null || failed), installing, onDismiss)
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(L.settings.agentSkills.installAPluginFromGithub) },

@@ -72,8 +72,11 @@ internal fun ClaudePluginsPage(deps: ClaudeSettingsDeps) {
         })
     }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var marketSource by remember { mutableStateOf("") }
-    ai.celiaag.ui.settings.agents.AgentEditGuard(marketSource.isNotBlank()) { marketSource = "" }
+    // a repository picked in Discover opens the Marketplaces tab with its name filled in
+    val handed = remember { ai.celiaag.ui.settings.RepoHandoff.take(ai.celiaag.domain.model.AgentKind.CLAUDE) }
+    if (handed != null) LaunchedEffect(Unit) { tab = 2 }
+    var marketSource by remember { mutableStateOf(handed.orEmpty()) }
+    ai.celiaag.ui.settings.agents.AgentEditGuard(marketSource.isNotBlank() && marketSource != handed) { marketSource = "" }
     var addingMarket by remember { mutableStateOf<String?>(null) }
     // Marketplaces tab: the marketplace whose plugins are shown under it, and the filter of that list
     var expandedMarket by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }

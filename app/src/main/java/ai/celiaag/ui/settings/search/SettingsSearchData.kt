@@ -77,6 +77,7 @@ internal object SettingsSearchData {
                 SettingsSection.AGENT_PICKER -> "new chat compact agents row"
                 SettingsSection.FLOATING_PILLS -> "floating switcher"
                 SettingsSection.GLASS_MOTION -> "blur effects dropdown animations"
+                SettingsSection.DISCOVER -> "github trending popular new skills mcp servers plugins repositories store"
                 SettingsSection.SLASH_COMMANDS -> "slash commands"
                 SettingsSection.WEBVIEW_EXTENSIONS -> "custom celia plugins zip"
                 SettingsSection.PLUGIN_REPOSITORIES -> "github plugin store sdk"

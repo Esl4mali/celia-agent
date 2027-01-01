@@ -103,6 +103,7 @@ internal fun SettingsDirectory(
             }
         )
         EXTENSIONS -> listOf(null to listOf(
+            link(DISCOVER, Icons.Outlined.TravelExplore),
             link(SLASH_COMMANDS, SettingsHomeIcons.Slash),
             link(WEBVIEW_EXTENSIONS, SettingsHomeIcons.Extensions),
             link(AGENT_TOOLS, SettingsHomeIcons.Agents)

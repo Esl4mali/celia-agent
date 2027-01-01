@@ -50,13 +50,13 @@ object MiniAppStore {
     suspend fun load(url: String = CATALOG): Catalog = withContext(Dispatchers.IO) {
         val u = url.toHttpUrlOrNull()?.takeIf(::allowed) ?: throw MiniAppError("TypeError", "Not a catalog URL: $url")
         client.newCall(Request.Builder().url(u).header("Cache-Control", "no-cache").build()).execute().use { r ->
-            if (r.code == 404) throw MiniAppError("NotFoundError", "The catalog isn't published yet (no $INDEX in $REPO)")
+            if (r.code == 404) throw MiniAppError("NotFoundError", "The catalog isn't published yet")
             if (!r.isSuccessful) throw MiniAppError("NetworkError", "The catalog answered ${r.code}")
             val body = r.body?.string() ?: throw MiniAppError("NetworkError", "Empty catalog")
             val o = runCatching { JSONObject(body) }.getOrElse { throw MiniAppError("DataError", "The catalog isn't valid JSON") }
             if (o.optInt("format", 1) > 1) throw MiniAppError("NotSupportedError", "This catalog needs a newer Celia")
             val arr = o.optJSONArray("apps") ?: JSONArray()
-            Catalog(o.optString("name").ifBlank { L.miniapps.miniAppStore.miniApps }, u.toString(),
+            Catalog(L.miniapps.miniAppStore.miniApps, u.toString(),
                 (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.mapNotNull { a -> runCatching { entry(u, a) }.getOrNull() })
         }
     }
@@ -69,8 +69,8 @@ object MiniAppStore {
         val fp = a.optString("fingerprint").trim().lowercase()
         require(HEX64.matches(sha) && HEX64.matches(fp))
         return Entry(
-            id, a.optString("name").ifBlank { id }, a.optString("version").ifBlank { "0.0.0" }, a.optLong("version_code"),
-            a.optString("description"), a.optString("developer").ifBlank { L.miniapps.miniAppStore.unknownDeveloper }, fp, pkg.toString(), sha, a.optLong("size"),
+            id, ai.celiaag.ui.browser.PluginRepositories.inCelia(a.optString("name")).ifBlank { id }, a.optString("version").ifBlank { "0.0.0" }, a.optLong("version_code"),
+            ai.celiaag.ui.browser.PluginRepositories.inCelia(a.optString("description")), a.optString("developer").ifBlank { L.miniapps.miniAppStore.unknownDeveloper }, fp, pkg.toString(), sha, a.optLong("size"),
             a.optString("icon").takeIf { it.isNotBlank() }?.let { base.resolve(it)?.takeIf(::allowed)?.toString() },
             a.opt("permissions"), a.optString("updated"),
         )

@@ -50,7 +50,7 @@ fun PluginRepositoriesTab(busy: Boolean, runOperation: (suspend () -> String?) -
 
     fun install(repo: PluginRepo, plugin: RepoPlugin, name: String, shown: RepoPluginDetails) = runOperation {
         val installed = PluginRepositories.install(repo, plugin, name, updateId = null, shown = shown)
-        L.settings.pluginRepositoriesTab.installedFoldernameLabelFromLabel2(installed.folderName, PluginVersions.label(installed.version), repo.label)
+        L.settings.pluginRepositoriesTab.installedFoldernameLabelFromLabel2(installed.folderName, PluginVersions.label(installed.version), repo.title)
     }
     // runs after the user saw and approved the plugin's details ([shown]) in PluginDetailsDialog
     fun installOrUpdate(repo: PluginRepo, plugin: RepoPlugin, shown: RepoPluginDetails) {
@@ -91,8 +91,8 @@ fun PluginRepositoriesTab(busy: Boolean, runOperation: (suspend () -> String?) -
                 Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(listing?.title ?: repo.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                            if (listing?.title != null && listing.title != repo.label) Text(repo.label, style = MaterialTheme.typography.bodySmall)
+                            Text(if (repo.title != repo.label) repo.title else listing?.title ?: repo.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                            if (repo.title == repo.label && listing?.title != null && listing.title != repo.label) Text(repo.label, style = MaterialTheme.typography.bodySmall)
                         }
                         RefreshIconButton(repo.label in PluginRepositories.loading, label = L.common.checkForUpdates) { scope.launch { PluginRepositories.refresh(repo) } }
                         IconButton(enabled = !busy && repo.label !in PluginRepositories.loading, onClick = { editing = repo }) {
@@ -138,7 +138,7 @@ fun PluginRepositoriesTab(busy: Boolean, runOperation: (suspend () -> String?) -
             dismissButton = { TextButton(dismiss) { Text(L.common.cancel) } })
     }
     remove?.let { repo ->
-        ConfirmToolRemoval(repo.label, L.settings.extensions.removeSource(repo.label), { remove = null }) {
+        ConfirmToolRemoval(repo.title, L.settings.extensions.removeSource(repo.title), { remove = null }) {
             PluginRepositories.remove(repo)
             remove = null
         }

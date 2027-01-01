@@ -124,6 +124,17 @@ internal object ModernUi {
             prefs.getInt("liquid_tint", defaults.tint).coerceIn(0, LiquidGlass.MAX_TINT),
         )
         menuMotion = prefs.getBoolean("menu_motion", Build.VERSION.SDK_INT >= 35 && !economical && motionSupported)
+        // One-time upgrade so existing installs pick up official colored service logos by default.
+        if (!prefs.getBoolean("colored_agent_icons_v1", false)) {
+            prefs.edit()
+                .putBoolean("history_icons", true)
+                .putBoolean("history_color_icons", true)
+                .putBoolean("history_filter_row_colors", true)
+                .putBoolean("chat_monochrome_filters", false)
+                .putBoolean("chat_monochrome_picker", false)
+                .putBoolean("colored_agent_icons_v1", true)
+                .apply()
+        }
         val savedMarker = prefs.getString("chat_agent_marker", null)
         // Preserve the chosen identity, never infer a request for project names or timestamps.
         val defaultIcons = savedMarker == null || savedMarker == "MONO" || savedMarker == "COLOR"

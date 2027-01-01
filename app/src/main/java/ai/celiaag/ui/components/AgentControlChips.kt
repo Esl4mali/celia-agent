@@ -231,7 +231,7 @@ internal fun ComposerPreview() {
                     if (showSliders) Box(Modifier.size(slot), contentAlignment = Alignment.Center) {
                         Sliders(ControlsButtonState(agent, null, null))
                     }
-                    Box(Modifier.weight(1f)) { ComposerModelLabel(L.settings.personal.sampleModel, null, agent.accent()) }
+                    Box(Modifier.weight(1f)) { ComposerModelLabel(L.settings.personal.sampleModel, null, agent.accent(), agent) }
                     if (wide) Icon(Icons.Rounded.GraphicEq, null, Modifier.size(40.dp).padding(8.dp),
                         tint = AppColors.accentAlt)
                     Box(Modifier.size(32.dp).background(colors.onSurface.copy(alpha = .09f), CircleShape),

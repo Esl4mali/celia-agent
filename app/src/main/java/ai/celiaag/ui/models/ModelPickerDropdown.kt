@@ -361,25 +361,40 @@ private fun stripLeadingTitlePrefix(desc: String, title: String): String {
     return desc
 }
 
+private const val CARD_DESC_MAX_CHARS = 34
+
+private fun compactCardDescription(text: String, maxChars: Int = CARD_DESC_MAX_CHARS): String {
+    val clean = text.trim().replace(Regex("\\s+"), " ")
+    if (clean.length <= maxChars) return clean
+    for (sep in listOf(". ", " — ", " - ", "; ", "، ", ", ", " · ")) {
+        val clause = clean.substringBefore(sep).trim().trimEnd('.', ',', ';', ':', '-', '·', '—', '،')
+        if (clause.length in 6..maxChars) return clause
+    }
+    val cut = clean.take(maxChars)
+    val wordEnd = cut.lastIndexOf(' ')
+    val shortened = if (wordEnd >= 10) cut.substring(0, wordEnd) else cut
+    return shortened.trim().trimEnd('.', ',', ';', ':', '-', '·', '—', '،')
+}
+
 private fun inferModelRoleDescription(model: AiModel, arabic: Boolean): String {
     val haystack = "${model.baseName} ${model.displayName} ${model.id} ${model.key}".lowercase(java.util.Locale.ROOT)
     return when {
-        haystack.contains("opus") -> if (arabic) "الأذكى للمهام المعقدة والتفكير العميق" else "Most capable for complex reasoning and deep work"
-        haystack.contains("sonnet") -> if (arabic) "متوازن وذكي للبرمجة والمهام اليومية" else "Balanced intelligence for everyday coding and tasks"
-        haystack.contains("haiku") -> if (arabic) "سريع وخفيف للردود والمهام البسيطة" else "Fast and lightweight for quick answers"
+        haystack.contains("opus") -> if (arabic) "الأذكى للمهام المعقدة" else "Best for complex work"
+        haystack.contains("sonnet") -> if (arabic) "متوازن للبرمجة واليوم" else "Balanced coding & daily"
+        haystack.contains("haiku") -> if (arabic) "سريع للمهام البسيطة" else "Fast for quick tasks"
         haystack.contains("flash-lite") || haystack.contains("flash lite") ->
-            if (arabic) "فائق السرعة واقتصادي للمهام السريعة" else "Ultra-fast and economical for quick tasks"
-        haystack.contains("flash") -> if (arabic) "سريع وعملي للاستخدام اليومي" else "Fast everyday model built for speed"
+            if (arabic) "فائق السرعة واقتصادي" else "Ultra-fast & low cost"
+        haystack.contains("flash") -> if (arabic) "سريع للاستخدام اليومي" else "Fast everyday model"
         haystack.contains("argon") || haystack.contains("ultra") || haystack.contains("reasoner") ||
             Regex("\\b(o1|o3|o4|r1)\\b").containsMatchIn(haystack) ->
-            if (arabic) "تفكير عميق لحل المسائل الصعبة والمعقدة" else "Deep reasoning for difficult, multi-step problems"
+            if (arabic) "تفكير عميق للمهام الصعبة" else "Deep complex reasoning"
         haystack.contains("codex") || haystack.contains("coder") ->
-            if (arabic) "متخصص في البرمجة وتطوير المشاريع" else "Specialized for coding and software engineering"
-        haystack.contains("pro") -> if (arabic) "تفكير متقدم للمهام الصعبة والتحليل" else "Advanced reasoning for complex work and analysis"
+            if (arabic) "متخصص في البرمجة" else "Built for coding"
+        haystack.contains("pro") -> if (arabic) "تفكير متقدم وتحليل" else "Advanced reasoning"
         haystack.contains("mini") || haystack.contains("nano") || haystack.contains("small") ->
-            if (arabic) "سريع وخفيف للمهام اليومية" else "Fast, compact model for everyday tasks"
+            if (arabic) "سريع وخفيف لليوميات" else "Fast, compact daily"
         haystack.contains("gpt") || haystack.contains("deepseek") ->
-            if (arabic) "ذكي ومتعدد المهام للبرمجة والمحادثة" else "Versatile model for coding, writing, and chat"
+            if (arabic) "متعدد المهام والبرمجة" else "Versatile coding & chat"
         else -> ""
     }
 }
@@ -391,15 +406,18 @@ internal fun modelCardDescription(
     arabic: Boolean = LanguageManager.currentId.contains("ar", ignoreCase = true)
 ): String {
     val rawDesc = model.description.trim()
+    val inferred = inferModelRoleDescription(model, arabic)
     if (!isGenericModelDescription(rawDesc)) {
         val title = model.baseName.ifBlank { model.displayName }
-        return stripLeadingTitlePrefix(rawDesc, title)
+        val cleaned = stripLeadingTitlePrefix(rawDesc, title).replace(Regex("\\s+"), " ").trim()
+        if (cleaned.length <= CARD_DESC_MAX_CHARS) return cleaned
+        if (inferred.isNotBlank()) return inferred
+        return compactCardDescription(cleaned)
     }
-    val inferred = inferModelRoleDescription(model, arabic)
     if (inferred.isNotBlank()) return inferred
     val extraText = extra?.trim().orEmpty()
-    if (extraText.isNotBlank()) return extraText
-    return modelSpecsLine(model, variants)
+    if (extraText.isNotBlank()) return compactCardDescription(extraText)
+    return compactCardDescription(modelSpecsLine(model, variants))
 }
 
 @Composable

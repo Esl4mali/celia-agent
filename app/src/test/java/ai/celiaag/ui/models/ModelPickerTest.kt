@@ -110,6 +110,23 @@ class ModelPickerTest {
         assertTrue(modelCardDescription(genericGemini, arabic = false).contains("Fast", ignoreCase = true))
         assertTrue(modelCardDescription(genericGemini, arabic = true).contains("سريع"))
 
+        val longCodex = AiModel(
+            id = "gpt-5-codex",
+            displayName = "GPT-5 Codex",
+            baseName = "GPT-5 Codex",
+            description = "Latest frontier agentic coding model with strong multi-step reasoning and repository tool use."
+        )
+        assertTrue(modelCardDescription(longCodex, arabic = false).length <= 34)
+        assertTrue(modelCardDescription(longCodex, arabic = true).length <= 34)
+
+        val longUnknown = AiModel(
+            id = "custom-model-v1",
+            displayName = "Custom V1",
+            baseName = "Custom V1",
+            description = "Compact assistant for drafts. Extra details that would wrap past two lines in a card."
+        )
+        assertEquals("Compact assistant for drafts", modelCardDescription(longUnknown, arabic = false))
+
         assertEquals("5h 85%", formatCardQuotaBadge(QuotaWindowUi("5h", 0.854f, oneDecimal = true)))
         assertEquals("7d 100%", formatCardQuotaBadge(QuotaWindowUi("7d", 1f)))
     }

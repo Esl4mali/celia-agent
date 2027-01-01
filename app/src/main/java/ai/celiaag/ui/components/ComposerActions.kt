@@ -1,6 +1,7 @@
 // Adapted from Mangi-11/Eta 0fbbd4b, AgentChatInputBar.kt, 2026-12-16, GPL-3.0.
 package ai.celiaag.ui.components
 
+import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.domain.model.ModelQuota
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
@@ -31,6 +32,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -54,6 +56,7 @@ internal fun ComposerActions(
     name: String,
     quota: ModelQuota?,
     familyColor: Color,
+    agent: AgentKind? = null,
     onModel: () -> Unit,
     onAttach: () -> Unit,
     onCall: (() -> Unit)?,
@@ -95,7 +98,7 @@ internal fun ComposerActions(
                     .then(if (choices == null) Modifier else Modifier.chatAnchor(choices.model, 14.dp)),
                 shape = RoundedCornerShape(14.dp), color = Color.Transparent
             ) {
-                ComposerModelLabel(name, quota, familyColor)
+                ComposerModelLabel(name, quota, familyColor, agent)
             }
         }
         Column {
@@ -247,7 +250,7 @@ internal fun ComposerButton(
 
 /** Use the space actually left by controls, voice and queue actions, including in a floating window. */
 @Composable
-internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: Color) {
+internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: Color, agent: AgentKind? = null) {
     val left = quota?.pillRemaining
     val pct = quota?.pillText
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -257,7 +260,7 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
     ) {
         val stacked = left != null && pct != null && maxWidth < with(density) { 154.sp.toDp() }
         val showChevron = maxWidth >= with(density) { 96.sp.toDp() }
-        val showIcon = maxWidth >= with(density) { 136.sp.toDp() }
+        val showIcon = maxWidth >= with(density) { 104.sp.toDp() }
         @Composable
         fun QuotaLabel() {
             if (quota != null && left != null && pct != null) {
@@ -280,7 +283,11 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
                         .5f, 1f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "Model sparkle alpha"
                     ).value
                 } else 1f
-                Icon(Icons.Outlined.AutoAwesome, null, tint = familyColor.copy(alpha = familyColor.alpha * sparkAlpha), modifier = Modifier.size(15.dp))
+                if (agent != null) {
+                    AgentLogo(agent, Modifier.size(16.dp).alpha(sparkAlpha), monochrome = false)
+                } else {
+                    Icon(Icons.Outlined.AutoAwesome, null, tint = familyColor.copy(alpha = familyColor.alpha * sparkAlpha), modifier = Modifier.size(15.dp))
+                }
                 Spacer(Modifier.width(5.dp))
             }
             Column(Modifier.weight(1f, fill = false)) {

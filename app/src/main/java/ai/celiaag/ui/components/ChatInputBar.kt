@@ -735,7 +735,7 @@ fun ChatInputBar(
                     )
                     val sending = action == ComposerAction.Send || action == ComposerAction.Queue
                     ComposerActions(
-                        name = selectedModel.displayName, quota = quota, familyColor = familyColor,
+                        name = selectedModel.displayName, quota = quota, familyColor = familyColor, agent = agent,
                         onModel = onOpenModelSelector, onAttach = onAttachClick,
                         onCall = onStartVoiceCall.takeUnless { isLiveDictating }, callActive = voiceCallActive,
                         onDictate = if (voiceEnabled && !isStreaming && !voice) ::startLiveDictation else null,

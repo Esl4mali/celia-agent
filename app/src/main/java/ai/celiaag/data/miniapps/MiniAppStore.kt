@@ -14,18 +14,18 @@ import java.util.concurrent.TimeUnit
 import ai.celiaag.i18n.L
 
 /**
- * "Get apps": a catalog of signed mini app packages hosted on GitHub (celia-mini-apps.json, written by
+ * "Get apps": a catalog of signed mini app packages hosted on GitHub (written by
  * `agapp.mjs publish`). Each entry names its package's sha256 and the signing key's fingerprint, and a download that
  * doesn't match is refused before the install screen. The packages themselves are installed like any other .agapp.
  */
 object MiniAppStore {
-    const val REPO = "Esl4mali/celia-agent"
-    const val INDEX = "celia-mini-apps.json"
+    const val REPO = "antigem/antigem_mini_apps"
+    const val INDEX = "antigem-mini-apps.json"
     /** HEAD = the repository's default branch, whatever it is called. */
     const val CATALOG = "https://raw.githubusercontent.com/$REPO/HEAD/$INDEX"
     const val PAGE = "https://github.com/$REPO"
     /** SHA-256 of the key that signs this repository's apps (the official ones). */
-    const val SIGNER = "0000000000000000000000000000000000000000000000000000000000000000"
+    const val SIGNER = "57b8a7a0466f5dda67b1082e15305d5e3f3156e10ee9e9d0f7af6a505af53bed"
 
     /** Installed from a package signed with the official key, and its files still match the signature. */
     fun isOfficial(app: MiniApp) = app.signed && !app.tampered && app.signer.equals(SIGNER, ignoreCase = true)

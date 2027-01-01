@@ -594,6 +594,13 @@ fun UserMessageBubble(
                             }
                         }
                     }
+                    val sentStyle = remember(displayContent, ChatType.user) {
+                        // one language: its side; lines in several: each its own
+                        val sides = displayContent.lineSequence().mapNotNull(::readsRightToLeft).distinct().toList()
+                        sides.singleOrNull()?.let {
+                            ChatType.user.towards(if (it) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr, chat = true)
+                        } ?: ChatType.user
+                    }
                     if (hasText) {
                         // the text, and under it the Show more / Show less toggle, placed only when the text is cut (known
                         // while the text is measured, so both come in the same frame)
@@ -602,7 +609,7 @@ fun UserMessageBubble(
                             val userText: @Composable () -> Unit = {
                                 Text(
                                     text = styledContent,
-                                    style = ChatType.user,
+                                    style = sentStyle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = if (isTextExpanded) Int.MAX_VALUE else 6,
                                     overflow = TextOverflow.Ellipsis,
@@ -610,7 +617,7 @@ fun UserMessageBubble(
                                         userFeed?.onTextLayout?.invoke(it)
                                         if (!isTextExpanded) textOverflows[0] = it.hasVisualOverflow
                                     },
-                                    modifier = userFeed?.modifier ?: Modifier
+                                    modifier = Modifier.fillMaxWidth().then(userFeed?.modifier ?: Modifier)
                                 )
                             }
                             Box { if (isInFeedSelection()) userText() else SelectionContainer { userText() } }

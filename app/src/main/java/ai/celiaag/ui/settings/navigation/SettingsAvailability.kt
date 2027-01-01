@@ -7,7 +7,7 @@ import ai.celiaag.ui.settings.SettingsSection
 /** Pages whose downloads are not published for Celia yet. Remove one here once its files exist. */
 internal val UnpublishedPages = setOf(
     SettingsSection.REA, SettingsSection.REA_GROUPS, SettingsSection.ANDROID_DEV,
-    SettingsSection.X11_DESKTOP, SettingsSection.PET_STORE
+    SettingsSection.X11_DESKTOP
 )
 
 internal fun published(section: SettingsSection) = section !in UnpublishedPages

@@ -303,7 +303,8 @@ class MiniAppPage(private val host: MiniAppHost, app: MiniApp, override val path
 
     private fun serveLocal(request: WebResourceRequest): WebResourceResponse {
         val url = request.url
-        val path = url.path ?: "/"
+        // apps written for AntiGem ask for the same files under its name
+        val path = (url.path ?: "/").let { if (it.startsWith("/_antigem/")) "/_celia/" + it.removePrefix("/_antigem/") else it }
         return try {
             when {
                 path == "/_celia/sdk.js" -> text("text/javascript", 200, "OK", sdkScript())

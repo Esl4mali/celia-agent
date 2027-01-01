@@ -24,10 +24,11 @@ import java.util.concurrent.TimeUnit
  * Lists are fetched only when the store opens (or Refresh), and kept for offline viewing.
  */
 object PetStore {
-    const val DEFAULT_REPO = "Esl4mali/celia-agent"
-    /** The built-in store's name before it moved to the celia organization: pets installed then saved this one. */
-    private const val OLD_DEFAULT_REPO = "Esl4mali/celia-agent"
+    const val DEFAULT_REPO = "antigem/antigem_pets"
+    /** The same store under its earlier name, which pets installed then saved. */
+    private const val OLD_DEFAULT_REPO = "SantoshKurmi/antigem_pets"
     private const val INDEX_FORMAT = "celia-pet-index"
+    private const val ANTIGEM_FORMAT = "antigem-pet-index"
     private const val MAX_INDEX = 4L * 1024 * 1024
     private val COMMIT = Regex("^[0-9a-f]{40}$")
     private val REPO = Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
@@ -115,7 +116,7 @@ object PetStore {
         val p = path.trim('/').let { if (it.isEmpty()) "" else "$it/" }
         val key = "$owner/$r" + (if (ref != "HEAD" || p.isNotEmpty()) "@$ref/$p".trimEnd('/') else "")
         return Source(
-            key = key, name = if (builtIn) "Celia Pets" else "$owner/$r",
+            key = key, name = if (builtIn) "AntiGem Pets" else "$owner/$r",
             rawRepo = "https://raw.githubusercontent.com/$owner/$r", ref = ref, path = p, baseUrl = null,
             page = "https://github.com/$owner/$r" + if (ref != "HEAD" || p.isNotEmpty()) "/tree/$ref/$p".trimEnd('/') else "",
             builtIn = builtIn
@@ -218,7 +219,7 @@ object PetStore {
 
     private fun parse(s: Source, text: String): List<Entry> {
         val o = JSONObject(text)
-        if (o.optString("format") != INDEX_FORMAT) throw IllegalStateException("not a pet list (format must be $INDEX_FORMAT)")
+        if (o.optString("format") !in setOf(INDEX_FORMAT, ANTIGEM_FORMAT)) throw IllegalStateException("not a pet list (format must be $INDEX_FORMAT)")
         if (o.optInt("format_version", 1) > 1) throw IllegalStateException("this list needs a newer Celia")
         val arr = o.optJSONArray("pets") ?: return emptyList()
         return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.mapNotNull { p -> runCatching { entry(s, p) }.getOrNull() }

@@ -3,6 +3,7 @@ package ai.celiaag.ui.components
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.theme.AppColors
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
@@ -66,6 +69,19 @@ internal fun QuickControls(choices: ComposerChoices, slot: Dp) {
     }
 }
 
+/** [color] moved away from [surface] until it is easy to see on it, in light and dark themes. */
+internal fun readableTint(color: Color, surface: Color): Color {
+    val end = if (surface.luminance() < .5f) Color.White else Color.Black
+    var tint = color.copy(alpha = 1f)
+    repeat(8) {
+        val a = tint.luminance() + .05f
+        val b = surface.luminance() + .05f
+        if (maxOf(a, b) / minOf(a, b) >= 4.5f) return tint
+        tint = lerp(tint, end, .12f)
+    }
+    return tint
+}
+
 @Composable
 internal fun QuickControl(
     order: ChipOrder,
@@ -79,6 +95,15 @@ internal fun QuickControl(
     // Switches and secondary actions stay in the options menu.
     if (order !in QuickOrder || onClick == null) return
     val colors = MaterialTheme.colorScheme
+    val used = if (order == ChipOrder.Context) contextFraction(text) else null
+    // Each control keeps its own colour, so the three are told apart at a glance.
+    val tint = readableTint(when {
+        (used ?: 0f) >= .92f -> colors.error
+        (used ?: 0f) >= .75f -> AppColors.warning
+        order == ChipOrder.Context -> AppColors.accentTeal
+        order == ChipOrder.Effort -> AppColors.accentAlt
+        else -> accent
+    }, colors.surface)
     Box(
         Modifier.layoutId(order).width(48.dp).height(48.dp)
             .then(if (anchor == null) Modifier else Modifier.chatAnchor(anchor, 14.dp))
@@ -86,15 +111,10 @@ internal fun QuickControl(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
+        Box(Modifier.size(28.dp).background(tint.copy(alpha = .13f), CircleShape))
         if (order == ChipOrder.Context) {
-            val used = contextFraction(text)
-            val tint = when {
-                (used ?: 0f) >= .92f -> colors.error
-                (used ?: 0f) >= .75f -> AppColors.warning
-                else -> colors.primary
-            }
             val track = colors.onSurface.copy(alpha = .22f)
-            Canvas(Modifier.size(18.dp)) {
+            Canvas(Modifier.size(17.dp)) {
                 val line = 2.5.dp.toPx()
                 val inset = Offset(line / 2, line / 2)
                 val area = Size(size.width - line, size.height - line)
@@ -104,7 +124,7 @@ internal fun QuickControl(
                 }
             }
         } else {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (order == ChipOrder.Mode) accent else colors.onSurfaceVariant)
+            Icon(icon, null, Modifier.size(18.dp), tint = tint)
         }
     }
 }

@@ -609,7 +609,7 @@ internal object PackBuilder {
         }
         for (k in listOf("tiers", "timings", "idlePool", "bonus", "hitBoxes", "sleep")) args.optJSONObject(k)?.let { json.put(k, it) }
 
-        val ext = json.optJSONObject("celia") ?: JSONObject()
+        val ext = json.optJSONObject("celia") ?: json.optJSONObject("antigem") ?: JSONObject()
         args.optJSONObject("celia")?.let { a ->
             for (k in a.keys()) {
                 val v = a.get(k)

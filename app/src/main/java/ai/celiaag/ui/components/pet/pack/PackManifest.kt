@@ -452,7 +452,7 @@ internal object PackParser {
             hitBoxes = hitBoxes,
             idlePool = idlePool,
             bonus = bonus,
-            ext = parseExt(o.optJSONObject("celia"), anims, warnings),
+            ext = parseExt(o.optJSONObject("celia") ?: o.optJSONObject("antigem"), anims, warnings),
             warnings = warnings
         )
     }

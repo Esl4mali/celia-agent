@@ -470,6 +470,7 @@
     reload: function () { send('app.reload'); }
   };
   Object.defineProperty(window, 'Celia', { value: Celia, configurable: false, enumerable: true, writable: false });
+  Object.defineProperty(window, 'AntiGem', { value: Celia, configurable: false, enumerable: false, writable: false }); // apps written for AntiGem
 
   // ------------------------------------------------------------------ running a background task
   // This page is the invisible one of a background task: once the background script has run, call its handler.

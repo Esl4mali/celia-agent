@@ -77,7 +77,10 @@ object PluginRepositories {
      * repository added later still reaches users who already got the earlier ones. A removed one stays removed.
      * This is also the order they are shown in, always first, before the repositories the user added.
      */
-    private val DEFAULT_REPOS = emptyList<Pair<String, String>>()
+    private val DEFAULT_REPOS = listOf(
+        "antigem/antigem_plugins" to "default_repo_added_antigem",
+        "Dipeshkrydv/antigem_plugins" to "default_repo_added_community"
+    )
     private val NAME = "[A-Za-z0-9_.-]+"
 
     val repos = mutableStateListOf<PluginRepo>()

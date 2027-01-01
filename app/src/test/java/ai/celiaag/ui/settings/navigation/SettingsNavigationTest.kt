@@ -203,8 +203,8 @@ class SettingsNavigationTest {
     }
 
     @Test fun pagesWithoutPublishedFilesAreClosed() {
-        for (page in listOf(REA, REA_GROUPS, ANDROID_DEV, X11_DESKTOP, PET_STORE)) assertFalse(access.allows(page))
-        assertTrue(access.allows(PETS))
+        for (page in listOf(REA, REA_GROUPS, ANDROID_DEV, X11_DESKTOP)) assertFalse(access.allows(page))
+        assertTrue(access.allows(PET_STORE))
         assertTrue(access.allows(TERMUX_API))
     }
 

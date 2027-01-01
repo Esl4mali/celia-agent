@@ -176,4 +176,5 @@
       call: function (server, tool, args) { return call('mcp.call', { server: String(server), tool: String(tool), args: args || {} }); }
     }
   });
+  define(G, 'AntiGem', G.Celia); // apps written for AntiGem
 })();

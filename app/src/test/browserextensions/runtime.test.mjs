@@ -309,3 +309,12 @@ test('chrome.celia.uploadFiles needs celiaFiles, checks paths and asks the app t
   await assert.rejects(host.nativeRequest(allowed.background,'celia.uploadFiles',{tabId:3,files:['/etc/passwd']}),/inside the app home/);
   await assert.rejects(host.nativeRequest(allowed.background,'celia.uploadFiles',{tabId:3,files:[]}),/files is required/);
 });
+test('plugins written for AntiGem get the same API and permission',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'celia-antigem-'));const dir=path.join(root,'old');fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({manifest_version:3,id:'old',name:'old',permissions:['antigemFiles'],background:{service_worker:'w.js'},mcp_tools:[{name:'x'}]}));fs.writeFileSync(path.join(dir,'w.js'),'');
+  const host=new ExtensionHost({root,stateRoot:path.join(root,'state')});t.after(async()=>{await host.close();fs.rmSync(root,{recursive:true,force:true});});
+  const ext=await host.loadExtension(dir);const {chrome}=ext.background.client;
+  assert.equal(typeof chrome.antigem.listFiles,'function');
+  // past the permission check: refused only for the path
+  await assert.rejects(chrome.antigem.listFiles({path:'/etc'}),/inside the app home/);
+});

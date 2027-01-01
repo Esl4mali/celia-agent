@@ -269,7 +269,7 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
                     name, modifier = Modifier.clearAndSetSemantics {
                         contentDescription = "$name, ${L.components.chatInputBar.switchModel}"
                     }, style = ChatType.effort, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    color = readableTint(familyColor, MaterialTheme.colorScheme.surface), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (stacked) QuotaLabel()
             }

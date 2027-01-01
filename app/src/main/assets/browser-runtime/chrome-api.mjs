@@ -89,6 +89,7 @@ export function createChromeAPI({ id, manifest, rpc, resourceBase, contextType =
   chrome.extension = { getURL: chrome.runtime.getURL, get inIncognitoContext() { return false; } };
   chrome.celia = {};
   for (const name of ['automation', 'readFile', 'writeFile', 'listFiles', 'copyFile', 'stat', 'download', 'mediaFrame', 'mediaInfo']) chrome.celia[name] = args => call(`celia.${name}`, args);
+  Object.defineProperty(chrome, 'antigem', { get: () => chrome.celia }); // plugins written for AntiGem
   async function dispatch(name, args = []) {
     if (name === 'runtime.message') {
       const [message, sender, requestId] = args; let replied = false, keepOpen = false, pending = 0;

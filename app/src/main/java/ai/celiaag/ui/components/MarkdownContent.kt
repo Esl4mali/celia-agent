@@ -146,6 +146,21 @@ fun MarkdownBlockView(
     onSubmitChoices: ((ai.celiaag.domain.model.ToolCall, List<ai.celiaag.data.remote.dto.AskQuestionResponseItemDto>, String) -> Unit)? = null,
     onSkipChoices: ((ai.celiaag.domain.model.ToolCall, List<ai.celiaag.data.remote.dto.AskQuestionResponseItemDto>) -> Unit)? = null
 ) {
+    ReadingSide(block) {
+        DirectedBlockView(block, modifier, onApproveTool, onRejectTool, onTerminateTool, onSubmitChoices, onSkipChoices)
+    }
+}
+
+@Composable
+private fun DirectedBlockView(
+    block: MarkdownBlock,
+    modifier: Modifier,
+    onApproveTool: ((ai.celiaag.domain.model.ToolCall) -> Unit)?,
+    onRejectTool: ((ai.celiaag.domain.model.ToolCall) -> Unit)?,
+    onTerminateTool: ((ai.celiaag.domain.model.ToolCall) -> Unit)?,
+    onSubmitChoices: ((ai.celiaag.domain.model.ToolCall, List<ai.celiaag.data.remote.dto.AskQuestionResponseItemDto>, String) -> Unit)?,
+    onSkipChoices: ((ai.celiaag.domain.model.ToolCall, List<ai.celiaag.data.remote.dto.AskQuestionResponseItemDto>) -> Unit)?
+) {
     val ink = messageInk()
     val modifier = if (ink != null && block.continuation > 0)
         modifier.padding(start = (block.continuation * 14).dp) else modifier
@@ -226,13 +241,13 @@ fun MarkdownBlockView(
             FormattedInlineText(
                 text = block.text,
                 feedPart = 0L,
-                style = LocalChatType.current?.heading(block.level)?.copy(color = ink?.strong ?: MaterialTheme.colorScheme.onSurface) ?: TextStyle(
+                style = LocalChatType.current?.heading(block.level)?.copy(color = ink?.heading(block.level) ?: MaterialTheme.colorScheme.onSurface) ?: TextStyle(
                     fontSize = fontSize,
                     fontWeight = FontWeight.Bold,
                     color = if (block.level <= 3) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 ),
                 // TalkBack can jump from heading to heading
-                modifier = (if (ink == null) modifier.padding(top = topPad, bottom = bottomPad) else modifier).semantics { heading() }
+                modifier = (if (ink == null) modifier.padding(top = topPad, bottom = bottomPad) else modifier.fillMaxWidth()).semantics { heading() }
             )
         }
         is MarkdownBlock.Bullet -> {
@@ -248,14 +263,14 @@ fun MarkdownBlockView(
                     text = if (block.indent == 0) "• " else "◦ ",
                     fontWeight = FontWeight.Bold,
                     color = if (ink != null) Color.Transparent else ClaudeTerracotta,
-                    style = LocalChatType.current?.body ?: TextStyle(
+                    style = readingStyle(LocalChatType.current?.body ?: TextStyle(
                         fontSize = 14.sp, lineHeight = 21.sp,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                         lineHeightStyle = LineHeightStyle(
                             alignment = LineHeightStyle.Alignment.Center,
                             trim = LineHeightStyle.Trim.None
                         )
-                    ),
+                    )),
                     onTextLayout = { bulletFeed?.onTextLayout?.invoke(it) },
                     // the marker is no stop of its own for TalkBack ("bullet"); the item's text is
                     modifier = Modifier.markerReveal(1L)
@@ -288,14 +303,14 @@ fun MarkdownBlockView(
                     text = "${block.number} ",
                     fontWeight = if (ink == null) FontWeight.Bold else FontWeight.Medium,
                     color = ink?.marker ?: ClaudeTerracotta,
-                    style = LocalChatType.current?.body ?: TextStyle(
+                    style = readingStyle(LocalChatType.current?.body ?: TextStyle(
                         fontSize = 13.5.sp, lineHeight = 21.sp,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                         lineHeightStyle = LineHeightStyle(
                             alignment = LineHeightStyle.Alignment.Center,
                             trim = LineHeightStyle.Trim.None
                         )
-                    ),
+                    )),
                     onTextLayout = { numFeed?.onTextLayout?.invoke(it) },
                     modifier = Modifier.markerReveal(1L)
                         .then(if (ink != null) Modifier.padding(end = 6.dp)
@@ -395,7 +410,7 @@ fun MarkdownBlockView(
         is MarkdownBlock.Paragraph -> {
             FormattedInlineText(
                 text = if (ink != null && block.indent > 0) block.text.trimStart() else block.text,
-                modifier = modifier.blockMargin(3.dp),
+                modifier = (if (ink == null) modifier else modifier.fillMaxWidth()).blockMargin(3.dp),
                 feedPart = 0L
             )
         }
@@ -418,7 +433,7 @@ private fun NumberedItemOneText(block: MarkdownBlock.Numbered, modifier: Modifie
         MarkdownTextCache.styled(block.text, false, isDark, density, fileLinkHandler, ink)
     }
     val markerSize = LocalChatType.current?.body?.fontSize ?: 13.5.sp
-    val style = inlineBodyStyle()
+    val style = readingStyle(inlineBodyStyle())
     val prefix = "${block.number} "
     val textMeasurer = rememberTextMeasurer()
     // the number's width: the text's wrapped lines start there
@@ -2224,7 +2239,7 @@ fun FormattedInlineText(
     Text(
         text = result.annotatedString,
         inlineContent = result.inlineContent,
-        style = style,
+        style = readingStyle(style),
         onTextLayout = {
             feedText?.onTextLayout?.invoke(it)
             reveal?.layout(it)

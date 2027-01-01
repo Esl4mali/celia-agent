@@ -58,7 +58,7 @@ internal fun Density.markdownGap(previous: MarkdownBlock?, current: MarkdownBloc
     val before = previous.listDepth
     val depth = current.listDepth
     if (before != null && depth != null && depth <= before) {
-        return if (thinking) 4.dp else 6.dp
+        return if (thinking) 4.dp else 8.dp
     }
     if (previous.isWork && current.isWork) return 0.dp
     val gap = when {
@@ -71,16 +71,16 @@ internal fun Density.markdownGap(previous: MarkdownBlock?, current: MarkdownBloc
             previous is MarkdownBlock.HorizontalRule || current is MarkdownBlock.HorizontalRule -> 16f
             previous is MarkdownBlock.Header && current is MarkdownBlock.Header -> 8f
             current is MarkdownBlock.Header -> when (current.level) {
-                1 -> 22f
-                2 -> 20f
-                else -> 16f
+                1 -> 28f
+                2 -> 26f
+                else -> 20f
             }
-            previous is MarkdownBlock.Header -> if (current is MarkdownBlock.Math) 10f else 6f
+            previous is MarkdownBlock.Header -> if (current is MarkdownBlock.Math) 10f else 8f
             previous is MarkdownBlock.Math && current is MarkdownBlock.Math -> 12f
             previous is MarkdownBlock.Math || current is MarkdownBlock.Math -> 14f
-            previous is MarkdownBlock.Paragraph && depth != null -> 8f
-            previous is MarkdownBlock.Paragraph && current is MarkdownBlock.Paragraph -> 11f
-            else -> 13f
+            previous is MarkdownBlock.Paragraph && depth != null -> 10f
+            previous is MarkdownBlock.Paragraph && current is MarkdownBlock.Paragraph -> 14f
+            else -> 15f
         }
     }
     return gap.sp.toDp()

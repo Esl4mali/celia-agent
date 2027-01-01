@@ -47,7 +47,8 @@ internal class ChatType private constructor(thinking: Boolean, family: FontFamil
         val answer by derivedStateOf { ChatType(false, ThemeFonts.chatFamily, ThemeFonts.monoFamily) }
         val thinking by derivedStateOf { ChatType(true, ThemeFonts.chatFamily, ThemeFonts.monoFamily) }
         val user by derivedStateOf {
-            TextStyle(fontFamily = ThemeFonts.chatFamily, fontSize = 16.sp, lineHeight = 23.sp, lineHeightStyle = centered)
+            TextStyle(fontFamily = ThemeFonts.chatFamily, fontSize = 16.sp, lineHeight = 23.sp, lineHeightStyle = centered,
+                textDirection = TextDirection.Content)
         }
         val editor by derivedStateOf { user.copy(lineHeight = 22.sp) }
         private fun interfaceStyle(style: TextStyle) = derivedStateOf { style.copy(fontFamily = ThemeFonts.appFamily) }

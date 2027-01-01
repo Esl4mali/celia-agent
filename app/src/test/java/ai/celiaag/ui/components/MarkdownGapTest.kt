@@ -17,16 +17,16 @@ class MarkdownGapTest {
             Triple(null, paragraph, 0f),
             Triple(paragraph, paragraph, 11f),
             Triple(paragraph, title, 22f),
-            Triple(paragraph, title.copy(level = 2), 20f),
-            Triple(paragraph, title.copy(level = 6), 16f),
+            Triple(paragraph, title.copy(level = 2), 26f),
+            Triple(paragraph, title.copy(level = 6), 20f),
             Triple(title, title.copy(level = 2), 8f),
-            Triple(title, paragraph, 6f),
+            Triple(title, paragraph, 8f),
             Triple(title, math, 10f),
             Triple(math, math, 12f),
             Triple(math, paragraph, 14f),
             Triple(MarkdownBlock.HorizontalRule, title, 16f),
-            Triple(paragraph, bullet, 8f),
-            Triple(bullet, paragraph, 13f)
+            Triple(paragraph, bullet, 10f),
+            Triple(bullet, paragraph, 15f)
         )
         for (scale in listOf(.8f, 1f, 1.6f)) with(Density(2f, scale)) {
             for ((before, after, gap) in pairs) {
@@ -43,7 +43,7 @@ class MarkdownGapTest {
             val number = MarkdownBlock.Numbered("2", "Next")
             val code = MarkdownBlock.Code("kt", "val n = 1", indent = 1)
             val continuation = paragraph.copy(indent = 1)
-            assertEquals(6.dp, markdownGap(bullet, number, thinking = false))
+            assertEquals(8.dp, markdownGap(bullet, number, thinking = false))
             assertEquals(4.dp, markdownGap(nested, number, thinking = true))
             assertEquals(5.sp.toDp(), markdownGap(bullet, nested, thinking = false))
             assertEquals(3.5.sp.toDp(), markdownGap(nested, continuation, thinking = true))

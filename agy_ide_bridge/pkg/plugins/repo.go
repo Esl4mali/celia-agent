@@ -19,6 +19,9 @@ import (
 
 const repoIndex = "celia-plugins.json"
 
+// antigemIndex is the same list in repositories made for AntiGem, whose plugins run in Celia too.
+const antigemIndex = "antigem-plugins.json"
+
 // Repo is a public GitHub repository of plugin folders; Ref is a branch or tag, empty for the default branch.
 type Repo struct {
 	Owner, Name, Ref string
@@ -229,6 +232,9 @@ func (m *Manager) listRepo(r Repo) (RepoListing, error) {
 
 func (m *Manager) listOwn(r Repo) (RepoListing, error) {
 	index, ok, err := m.text(m.rawURL(r, repoIndex))
+	if err == nil && !ok {
+		index, ok, err = m.text(m.rawURL(r, antigemIndex))
+	}
 	if err != nil {
 		return RepoListing{}, err
 	}

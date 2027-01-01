@@ -23,7 +23,9 @@ internal data class MessageInk(val base: Color, val primary: Color, val dark: Bo
     val strong = if (thinking) tint(.74f, .80f) else base.copy(alpha = .95f)
     val quote = if (thinking) tint(.52f, .62f) else tint(.76f, .80f)
     val secondary = if (thinking) tint(.44f, .54f) else tint(.52f, .65f)
-    val marker = if (thinking) tint(.40f, .48f) else tint(.44f, .54f)
+    val marker = if (thinking) tint(.40f, .48f) else primary
+    /** Section titles carry the theme's colour, so a long reply can be scanned. */
+    fun heading(level: Int) = if (thinking || level > 3) strong else lerp(primary, base, .25f)
     val border = tint(.075f, .13f)
     val rule = tint(.065f, .11f)
     val quoteFill = tint(.034f, .065f)

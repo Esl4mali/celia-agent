@@ -1,29 +1,55 @@
-<img src="docs/logo.svg" alt="Celia Agent logo" width="112">
+<div align="center">
+
+<img src="docs/logo.svg" alt="Celia Agent logo" width="104">
 
 # Celia Agent
 
-Coding agents on your Android phone: chat, code editor, Git and a Linux terminal in one app.
+*Coding agents on your Android phone and PC: chat, code editor, Git, and a built-in Linux terminal in one unified workspace.*
 
-A fork of [AntiGem](https://github.com/antigem/antigem), built to be better and stronger.
+[![Website](https://img.shields.io/badge/Website-Celia%20Agent-0B4F3C?style=flat-square)](https://esl4mali.github.io/celia-agent/)
+[![Download APK](https://img.shields.io/github/v/release/Esl4mali/celia-agent?style=flat-square&label=Android%20APK)](https://github.com/Esl4mali/celia-agent/releases)
+[![PC Version](https://img.shields.io/badge/PC%20(Mac%20%2F%20Win%20%2F%20Linux)-Celia%20Agent%20PC-2563EB?style=flat-square)](https://github.com/Esl4mali/celia-agent-pc)
+[![License](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 
-- Your own agents, each with a name, role, model, skills and chats
-- Call agents into the same chat with `@` and their name
-- Trending skills, MCP servers and plugins, live from GitHub
-- One-line message box that grows as you type
-- Context, permissions and effort beside the model name
-- Full-width messages, quick motion, and Jasmine, Rose, Sea and Amber colors
+</div>
 
-[Download](https://github.com/Esl4mali/celia-agent/releases)
+---
 
-## Build
+## Highlights & Celia Additions
 
-JDK 21, Android SDK 37, NDK 27.1.12297006 and Go 1.26.5 or newer.
+- **Multi-agent workspace**: Run Antigravity (AGY), Claude Code, Codex, OpenCode, DeepSeek, and Local LLMs in one app.
+- **Official colored service icons**: Instant visual identification of each chat's provider in the history drawer, agent picker, and composer model pill.
+- **Concise model cards**: Model descriptions fit cleanly under 2 lines so every option is readable at a glance.
+- **Custom agents & `@` mentions**: Create agents with custom names, roles, models, and skills, and summon them together in the same chat.
+- **Refined modern UI**: One-line expanding message box, inline context/permissions/effort controls, full-width messages, and Jasmine, Rose, Sea & Amber themes.
+- **Live ecosystem**: Browse and install trending skills, MCP servers, and plugins directly from GitHub.
+- **Desktop companion ([Celia Agent for PC](https://github.com/Esl4mali/celia-agent-pc))**: Run `celia` from your Mac, Windows, or Linux terminal to open the desktop browser workspace and sync live via **Connect Phone**.
+
+## Download
+
+- **Android (arm64 APK)**: [Latest Release (v1.0.0)](https://github.com/Esl4mali/celia-agent/releases)
+- **macOS / Linux (Browser)**:
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Esl4mali/celia-agent-pc/master/install-web.sh | sh
+  ```
+- **Windows (PowerShell)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/Esl4mali/celia-agent-pc/master/install-web.ps1 | iex
+  ```
+
+## Build from Source
+
+Requires JDK 21, Android SDK 37, NDK 27.1.12297006, and Go 1.26.5+.
 
 ```bash
 git submodule update --init --depth 1 termux-am termux-terminal-emulator
 ./gradlew :app:assembleDebug
 ```
 
+## Privacy
+
+This repository contains **no personal accounts, tokens, API keys, or user settings**. All credentials and conversations remain local on your device.
+
 ## License
 
-[GPL-3.0](LICENSE). Copyright and third-party notices are in [NOTICE](NOTICE).
+[GPL-3.0](LICENSE). Forked from [AntiGem](https://github.com/antigem/antigem). Copyright and third-party notices are in [NOTICE](NOTICE).

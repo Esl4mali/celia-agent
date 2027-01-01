@@ -106,6 +106,28 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case route == "history/clear" && r.Method == http.MethodPost:
 		n, err := m.ClearHistory()
 		reply(w, map[string]interface{}{"removed": n}, err)
+	case route == "profile" && r.Method == http.MethodGet:
+		reply(w, map[string]interface{}{"profile": m.GetProfile()}, nil)
+	case route == "profile/settings" && r.Method == http.MethodPost:
+		var req ProfileSettingsRequest
+		if !decode(w, r, &req, 1<<16) {
+			return
+		}
+		p, err := m.UpdateProfileSettings(req)
+		reply(w, map[string]interface{}{"profile": p}, err)
+	case route == "profile/organize" && r.Method == http.MethodPost:
+		p := m.OrganizeNow(true)
+		reply(w, map[string]interface{}{"profile": p}, nil)
+	case route == "profile/recommendation" && r.Method == http.MethodPost:
+		var req struct {
+			ID     string `json:"id"`
+			Action string `json:"action"`
+		}
+		if !decode(w, r, &req, 1<<16) {
+			return
+		}
+		p, err := m.ActOnRecommendation(req.ID, req.Action)
+		reply(w, map[string]interface{}{"profile": p}, err)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "unknown memory call: " + route})
 	}

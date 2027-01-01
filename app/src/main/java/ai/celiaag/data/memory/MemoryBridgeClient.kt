@@ -81,6 +81,31 @@ object MemoryBridgeClient {
         val score: Int = 0
     )
 
+    @Serializable
+    data class SkillRecommendation(
+        val id: String = "",
+        val name: String = "",
+        val category: String = "",
+        val description: String = "",
+        val reason: String = "",
+        val installed: Boolean = false,
+        val dismissed: Boolean = false
+    )
+
+    @Serializable
+    data class UserProfile(
+        val enabled: Boolean = true,
+        @SerialName("bg_model_enabled") val bgModelEnabled: Boolean = true,
+        @SerialName("skill_level") val skillLevel: String = "intermediate",
+        @SerialName("coaching_mode") val coachingMode: String = "auto",
+        val domains: Map<String, Int> = emptyMap(),
+        val preferences: List<String> = emptyList(),
+        val summary: String = "",
+        val recommendations: List<SkillRecommendation> = emptyList(),
+        @SerialName("chats_analyzed") val chatsAnalyzed: Int = 0,
+        @SerialName("last_organized_at") val lastOrganizedAt: Long = 0
+    )
+
     data class SearchResult(val memories: List<Memory>, val history: List<HistoryHit>)
 
     /** One message of a chat for the bridge: user | assistant | summary. */
@@ -268,4 +293,30 @@ object MemoryBridgeClient {
         get("/search?q=${enc(query)}" + (project?.let { "&project=${enc(it)}" } ?: "")).mapCatching {
             SearchResult(it.field<List<Memory>>("memories").orEmpty(), it.field<List<HistoryHit>>("history").orEmpty())
         }
+
+    // ------------------------------------------------------------------ adaptive profile & skill coach
+
+    suspend fun profile(): Result<UserProfile> =
+        get("/profile").mapCatching { it.field<UserProfile>("profile") ?: UserProfile() }
+
+    suspend fun updateProfileSettings(
+        enabled: Boolean? = null,
+        bgModelEnabled: Boolean? = null,
+        skillLevel: String? = null,
+        coachingMode: String? = null
+    ): Result<UserProfile> {
+        val body = JSONObject()
+        if (enabled != null) body.put("enabled", enabled)
+        if (bgModelEnabled != null) body.put("bg_model_enabled", bgModelEnabled)
+        if (skillLevel != null) body.put("skill_level", skillLevel)
+        if (coachingMode != null) body.put("coaching_mode", coachingMode)
+        return post("/profile/settings", body).mapCatching { it.field<UserProfile>("profile") ?: UserProfile() }
+    }
+
+    suspend fun organizeProfile(): Result<UserProfile> =
+        post("/profile/organize", JSONObject(), syncClient).mapCatching { it.field<UserProfile>("profile") ?: UserProfile() }
+
+    suspend fun actOnRecommendation(id: String, action: String): Result<UserProfile> =
+        post("/profile/recommendation", JSONObject().put("id", id).put("action", action))
+            .mapCatching { it.field<UserProfile>("profile") ?: UserProfile() }
 }

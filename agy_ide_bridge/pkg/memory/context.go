@@ -146,6 +146,10 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	b.WriteString("- \"Remember …\" from the user: save it. \"Forget …\": delete it.\n")
 	b.WriteString("- Notes like [Saved to memory: …] in past chats tell what happened then: the user may have undone, edited or deleted that memory since. A memory that is missing now was removed on purpose: do not save it again unless the user asks.\n")
 	b.WriteString("- Memories can be outdated: check the code before relying on one.")
+	if prof := m.ProfileContextSection(); prof != "" {
+		b.WriteString("\n")
+		b.WriteString(prof)
+	}
 	res.Text = b.String()
 	return res
 }

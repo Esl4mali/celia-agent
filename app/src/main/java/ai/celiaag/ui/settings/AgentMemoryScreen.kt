@@ -121,10 +121,168 @@ internal fun AgentMemoryScreen(open: (SettingsSection) -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        PersonalizationCoachCard()
+        Spacer(Modifier.height(12.dp))
         ai.celiaag.ui.settings.home.DirectoryLinks(
             SettingsSection.MEMORY_LIST to Icons.Outlined.Memory,
             SettingsSection.AGENT_HISTORY to Icons.Outlined.History, open = open
         )
+    }
+}
+
+@Composable
+private fun PersonalizationCoachCard() {
+    val scope = rememberCoroutineScope()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var profile by remember { mutableStateOf<MemoryBridgeClient.UserProfile?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        MemoryBridgeClient.profile().onSuccess { profile = it }
+    }
+
+    val p = profile ?: return
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = ai.celiaag.ui.settings.components.settingsCardColor(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Personalization & Skill Coach", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Learns your workflow in the background, adapts guidance for your level, and suggests helpful skills.",
+                fontSize = 12.sp, lineHeight = 16.sp, color = muted
+            )
+            SettingsSwitch(
+                label = "Adaptive Profile & Coaching",
+                checked = p.enabled,
+                onCheckedChange = { next ->
+                    scope.launch {
+                        MemoryBridgeClient.updateProfileSettings(enabled = next).onSuccess { profile = it }
+                    }
+                },
+                horizontalPadding = 0.dp
+            )
+            if (p.enabled) {
+                SettingsSwitch(
+                    label = "Lightweight Background Organizer",
+                    checked = p.bgModelEnabled,
+                    onCheckedChange = { next ->
+                        scope.launch {
+                            MemoryBridgeClient.updateProfileSettings(bgModelEnabled = next).onSuccess { profile = it }
+                        }
+                    },
+                    hint = "Distills your habits into memory after chats using a lightweight model",
+                    horizontalPadding = 0.dp
+                )
+
+                Text("Experience level", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("beginner" to "Beginner", "intermediate" to "Intermediate", "advanced" to "Advanced").forEach { (key, label) ->
+                        FilterChip(
+                            selected = p.skillLevel == key,
+                            onClick = {
+                                scope.launch {
+                                    MemoryBridgeClient.updateProfileSettings(skillLevel = key).onSuccess { profile = it }
+                                }
+                            },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                Text("Guidance style", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("auto" to "Auto", "guided" to "Guided", "concise" to "Concise").forEach { (key, label) ->
+                        FilterChip(
+                            selected = p.coachingMode == key,
+                            onClick = {
+                                scope.launch {
+                                    MemoryBridgeClient.updateProfileSettings(coachingMode = key).onSuccess { profile = it }
+                                }
+                            },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                val topDomains = remember(p.domains) {
+                    p.domains.entries.sortedByDescending { it.value }.take(5).map { it.key }
+                }
+                if (topDomains.isNotEmpty()) {
+                    Text("Detected focus: ${topDomains.joinToString(" · ")}", fontSize = 12.sp, color = muted)
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilledTonalButton(
+                        enabled = !busy,
+                        onClick = {
+                            busy = true
+                            statusMsg = null
+                            scope.launch {
+                                MemoryBridgeClient.organizeProfile()
+                                    .onSuccess { profile = it; statusMsg = "Memory organized" }
+                                    .onFailure { statusMsg = it.message }
+                                busy = false
+                            }
+                        }
+                    ) {
+                        Text(if (busy) "Organizing…" else "Organize Memory Now", fontSize = 12.5.sp)
+                    }
+                    if (statusMsg != null) {
+                        Text(statusMsg!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                val activeRecs = remember(p.recommendations) {
+                    p.recommendations.filter { !it.dismissed }.take(4)
+                }
+                if (activeRecs.isNotEmpty()) {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Text("Recommended Skills for You", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    activeRecs.forEach { rec ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(rec.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                    Text(rec.category, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                                Text(rec.reason, fontSize = 12.sp, lineHeight = 16.sp, color = muted)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (rec.installed) {
+                                        Text("Installed", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        FilledTonalButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    MemoryBridgeClient.actOnRecommendation(rec.id, "install")
+                                                        .onSuccess { profile = it; statusMsg = "Installed ${rec.name}" }
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) { Text("Install", fontSize = 12.sp) }
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    MemoryBridgeClient.actOnRecommendation(rec.id, "dismiss")
+                                                        .onSuccess { profile = it }
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                        ) { Text("Dismiss", fontSize = 12.sp) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -262,6 +262,19 @@ func (m *Manager) Sync(req SyncRequest) (SyncResult, error) {
 			return res, err
 		}
 	}
+	if len(req.Turns) > 0 {
+		var userMsgs []string
+		for _, t := range req.Turns {
+			if t.Role == "user" {
+				if txt := strings.TrimSpace(t.content()); txt != "" {
+					userMsgs = append(userMsgs, txt)
+				}
+			}
+		}
+		if len(userMsgs) > 0 {
+			go m.ObserveChat(project, agent, chatID, req.Title, userMsgs)
+		}
+	}
 	return res, nil
 }
 

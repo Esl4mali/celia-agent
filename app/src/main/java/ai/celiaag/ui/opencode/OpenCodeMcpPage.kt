@@ -224,7 +224,7 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend, onOpenRea: () -> Unit = {}, on
             RefreshIconButton(loading) { scope.launch { reload() } }
         }
         Spacer(Modifier.height(10.dp))
-        ai.celiaag.ui.settings.McpPresets(presets, servers.size, serverList, L.common.quickPresets,
+        ai.celiaag.ui.settings.McpPresets(presets.filter { ai.celiaag.ui.settings.navigation.published(SettingsSection.REA) || it.icon != Icons.Outlined.BugReport }, servers.size, serverList, L.common.quickPresets,
             Modifier.searchableSetting(SettingsSection.OPENCODE_PAGE, L.common.quickPresets,
                 keywords = "add mcp server browser terminal custom local remote headers", page = "MCP")) { p ->
             val d = p.draft

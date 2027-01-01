@@ -97,7 +97,7 @@ internal fun SettingsDirectory(
             L.settings.setup.usePhone to listOf(link(ADB_CONNECT, Icons.Outlined.PhonelinkSetup),
                 link(ANDROID_AUTOMATION, Icons.Outlined.TouchApp)),
             L.settings.setup.development to buildList {
-                add(link(REA, Icons.Outlined.BugReport))
+                if (access.allows(REA)) add(link(REA, Icons.Outlined.BugReport))
                 if (access.allows(ANDROID_DEV)) add(link(ANDROID_DEV, Icons.Outlined.Android))
                 add(link(NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck))
             }
@@ -140,7 +140,9 @@ internal fun SettingsDirectory(
 @Composable
 internal fun DirectoryLinks(vararg destinations: Pair<SettingsSection, ImageVector>, open: (SettingsSection) -> Unit) {
     val accents = homeAccents()
-    SettingsRowGroup(destinations.map { (id, icon) ->
+    val published = destinations.filter { ai.celiaag.ui.settings.navigation.published(it.first) }
+    if (published.isEmpty()) return
+    SettingsRowGroup(published.map { (id, icon) ->
         SettingsRowItem(icon, accents[id.accentIndex], id.title, id = id.name) { open(id) }
     })
 }

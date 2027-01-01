@@ -10,7 +10,8 @@ permissions:
   contents: read
 concurrency:
   group: celia
-  cancel-in-progress: true
+  # a release stopped halfway would leave the APK and published.json different
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -25,14 +26,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - run: chmod +x gradlew
       - if: github.job == 'test'
-        run: ./gradlew $FAST :app:testDebugUnitTest --continue
+        run: ./gradlew $FAST :app:testDebugUnitTest :analytics-core:testDebugUnitTest --continue
+      - if: github.job == 'test' && !cancelled()
+        working-directory: agy_ide_bridge
+        run: go test ./...
+      - if: github.job == 'test' && !cancelled()
+        working-directory: netcap
+        run: go test ./...
       - if: github.job == 'build'
         env: { GH_TOKEN: '${{ github.token }}', NETCAP_REPO: '${{ github.repository }}' }
         run: bash scripts/netcap_release/netcap_release.sh ci
       - if: github.job == 'build'
-        env: { KEYSTORE: '${{ secrets.RELEASE_KEYSTORE_BASE64 }}' }
+        env: { KEYSTORE: '${{ secrets.RELEASE_KEYSTORE_P12 }}', KEYSTORE_PASSWORD: '${{ secrets.RELEASE_KEYSTORE_PASSWORD }}' }
         run: |
-          test -n "$KEYSTORE"
+          test -n "$KEYSTORE" && test -n "$KEYSTORE_PASSWORD"
           echo "$KEYSTORE" | base64 -d > app/release.jks
           ./gradlew $FAST :app:assembleRelease -Pabi=arm64 -PappId=ai.celiaag "-PappName=Celia Agent"
           rm -f app/release.jks
@@ -55,10 +62,12 @@ jobs:
     steps: *setup
   release:
     needs: [test, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { fetch-depth: 0 }
       - uses: actions/download-artifact@v4
         with: { name: apk, path: out }
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -84,4 +93,10 @@ jobs:
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add published.json && git commit -m "Publish update feed for $tag" && git push origin HEAD:main
+          git add published.json && git commit -m "Publish update feed for $tag"
+          # main may have moved on while this ran
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

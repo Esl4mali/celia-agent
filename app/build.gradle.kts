@@ -111,10 +111,12 @@ android {
 
     signingConfigs {
         create("release") {
+            // Never in the repository: CI passes it from a secret, a local release build from the environment.
+            val keystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
             storeFile = file("release.jks")
-            storePassword = "123456"
+            storePassword = keystorePassword
             keyAlias = "celia"
-            keyPassword = "123456"
+            keyPassword = keystorePassword
         }
     }
 

@@ -62,7 +62,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ai.celiaag.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 import java.util.regex.Pattern
 import ai.celiaag.i18n.L
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -212,25 +215,30 @@ fun CodeBlock(
         CodeBlockExpansionCache.setExpanded(codeKey, next)
     }
 
-    // a very long block is highlighted off the main thread (shown plain for a moment) so it never stalls scrolling
     val ink = ThemeManager.colors
     val codeStyle = LocalChatType.current?.code
     val panel = messageInk()
     val background = MaterialTheme.colorScheme.surfaceContainer
-    var cachedCode by remember(code, language, ink) {
-        mutableStateOf(
-            CodeBlockCache.getIfPresent(code, language, ink)
-                ?: if (code.length <= CodeBlockCache.ASYNC_HIGHLIGHT_CHARS) CodeBlockCache.getOrCompute(code, language, ink)
-                else CodeBlockCache.plain(code)
-        )
+    // Only the first text of a short block is coloured here. A very long one, and every update of a block that is
+    // still being written, is coloured off the main thread: its new end is plain for a moment.
+    val first = remember(language, ink) {
+        CodeBlockCache.getIfPresent(code, language, ink)
+            ?: if (code.length <= CodeBlockCache.ASYNC_HIGHLIGHT_CHARS) CodeBlockCache.getOrCompute(code, language, ink) else null
     }
-    if (code.length > CodeBlockCache.ASYNC_HIGHLIGHT_CHARS) {
-        LaunchedEffect(code, language, ink) {
-            if (CodeBlockCache.getIfPresent(code, language, ink) !== cachedCode) {
-                cachedCode = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    CodeBlockCache.getOrCompute(code, language, ink)
-                }
-            }
+    var coloured by remember(language, ink) { mutableStateOf(first) }
+    val cachedCode = remember(code, language, ink, coloured) {
+        coloured?.takeIf { it.fullText.text == code }
+            ?: CodeBlockCache.getIfPresent(code, language, ink)
+            ?: CodeBlockCache.extend(coloured, code)
+    }
+    val latestCode by rememberUpdatedState(code)
+    LaunchedEffect(language, ink) {
+        snapshotFlow { latestCode }.conflate().collect { text ->
+            if (coloured?.fullText?.text == text) return@collect
+            coloured = withContext(Dispatchers.Default) { CodeBlockCache.highlight(text, language, ink) }
+            delay(CodeBlockCache.GROWING_PAUSE_MS)
+            // Unfinished versions would only push finished blocks out of the cache.
+            if (latestCode == text) coloured?.let { CodeBlockCache.put(text, language, ink, it) }
         }
     }
     val lineCount = cachedCode.lineCount

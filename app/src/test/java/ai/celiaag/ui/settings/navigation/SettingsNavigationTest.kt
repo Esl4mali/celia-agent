@@ -179,10 +179,10 @@ class SettingsNavigationTest {
         nav.openSearch()
         val result = SettingsRoute.Claude(ClaudeSettingsPage.MCP)
         nav.openResult(result) {}
-        nav.open(REA)
+        nav.open(TERMINAL)
         nav.open(ADB_CONNECT)
         nav.back()
-        assertEquals(REA, nav.current.section)
+        assertEquals(TERMINAL, nav.current.section)
         nav.back()
         assertEquals(result, nav.current)
         nav.back()
@@ -193,13 +193,19 @@ class SettingsNavigationTest {
 
     @Test fun setupLinksCannotCreateALoop() {
         val nav = navigation()
-        nav.open(REA)
+        nav.open(PETS)
         val first = nav.visit
-        nav.open(REA_GROUPS)
-        nav.open(REA)
+        nav.open(MY_PETS)
+        nav.open(PETS)
         assertEquals(first, nav.visit)
         nav.back()
         assertTrue(nav.atRoot)
+    }
+
+    @Test fun pagesWithoutPublishedFilesAreClosed() {
+        for (page in listOf(REA, REA_GROUPS, ANDROID_DEV, X11_DESKTOP, PET_STORE)) assertFalse(access.allows(page))
+        assertTrue(access.allows(PETS))
+        assertTrue(access.allows(TERMUX_API))
     }
 
     @Test fun keepingEditsAfterDestinationBecomesUnavailableStillGuardsDone() {

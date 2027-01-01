@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"net/url"
+	"testing"
+)
 
 func TestEarlyDispatch(t *testing.T) {
 	for _, tc := range []struct {
@@ -18,5 +21,12 @@ func TestEarlyDispatch(t *testing.T) {
 		if got := earlyMode(tc.args); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
+	}
+}
+
+func TestQueryNamesKeepsValuesOutOfTheLog(t *testing.T) {
+	got := queryNames(url.Values{"token": {"secret"}, "path": {"/private"}})
+	if got != "path, token" {
+		t.Errorf("got %q", got)
 	}
 }

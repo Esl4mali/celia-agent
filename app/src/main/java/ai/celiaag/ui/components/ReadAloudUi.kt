@@ -138,15 +138,15 @@ fun MessageReadAloudControls(messageId: String, content: String, modifier: Modif
     if (state == null) {
         IconButton(
             onClick = { ChatReadAloud.playMessage(context, messageId, content) },
-            modifier = modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
+            modifier = modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(MessageActionSize)
         ) {
             Icon(Icons.Rounded.PlayArrow, L.components.readAloud.readAloud,
                 Modifier.size(18.dp), tint = colors.onSurfaceVariant)
         }
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            ReadAloudToggle(state, 28.dp)
-            ReadAloudStop(28.dp)
+            ReadAloudToggle(state, MessageActionSize)
+            ReadAloudStop(MessageActionSize)
             ReadAloudSpeedChip(state.speed, compact = true)
         }
     }

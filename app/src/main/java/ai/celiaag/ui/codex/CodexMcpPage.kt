@@ -312,7 +312,7 @@ private fun CodexMcpContent(mcp: CodexMcpSettings, onOpenRea: () -> Unit, onOpen
                 RefreshIconButton(loading) { retry(reloadConfig = false) }
             }
             Spacer(Modifier.height(10.dp))
-            ai.celiaag.ui.settings.McpPresets(presets, servers.size, serverList, L.common.quickPresets,
+            ai.celiaag.ui.settings.McpPresets(presets.filter { ai.celiaag.ui.settings.navigation.published(SettingsSection.REA) || it.icon != Icons.Outlined.BugReport }, servers.size, serverList, L.common.quickPresets,
                 Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.quickPresets,
                     keywords = "add mcp server browser terminal custom local remote headers", page = "MCP")) { p ->
                 val d = p.draft

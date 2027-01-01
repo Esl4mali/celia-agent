@@ -153,15 +153,13 @@ internal fun TermuxApiPage(terminal: TerminalSettingsState, open: (SettingsSecti
         SetupOutput(L.settings.shell.apiPackage, output.run, output.running, L.settings.dialog.executingInTerminalEnvironment,
             output.lines, output.result, output.error, TermuxApiInstall::dismiss, output.stopping, TermuxApiInstall::stop,
             hidden = hidden, setHidden = { hidden = it })
-        ConnectionCard {
+        // Only a companion built for this package works, and none is published: shown once it is installed.
+        if (available?.app == true) ConnectionCard {
             SearchableSetting(SettingsSection.TERMUX_API, L.settings.terminal.companion) {
                 Text(L.settings.terminal.companion, style = MaterialTheme.typography.titleMedium)
             }
             Text(installationStatus(available?.app))
             Hint(L.settings.shell.apiPermissions(api))
-            if (available?.app == false) SearchableSetting(SettingsSection.TERMUX_API, L.settings.dialog.getTheApp) {
-                DownloadLink(L.settings.dialog.getTheApp, "https://github.com/termux/termux-api/releases")
-            }
         }
     }
 }

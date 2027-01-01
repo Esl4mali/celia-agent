@@ -6,14 +6,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -98,6 +99,16 @@ Flags:
   --link-bind <ip:port>     Separate explicit UDP endpoint (required for managed roles)
   --mode-json               Report validated mode and version without starting services
   -h, --help                Show help documentation`)
+}
+
+// queryNames lists the parameter names of a request for the log, without their values.
+func queryNames(q url.Values) string {
+	names := make([]string, 0, len(q))
+	for name := range q {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return strings.Join(names, ", ")
 }
 
 // statusRecorder intercepts HTTP status code and response body for logging and error reporting
@@ -864,7 +875,7 @@ func run(options devicelink.Options, args []string) int {
 
 	// Global Panic Recovery & Error Logging Middleware:
 	// 1. Prevents any API handler panic or crash from bringing down the Go server
-	// 2. Formats and prints truncated request payload, query params, and error details to stdout/log stream
+	// 2. Formats and prints the query parameter names and error details to stdout/log stream
 	recoveryHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Bypass recorder for WebSocket upgrade requests so Gorilla websocket can hijack directly
 		if strings.ToLower(r.Header.Get("Upgrade")) == "websocket" || r.URL.Path == "/ws" {
@@ -878,34 +889,12 @@ func run(options devicelink.Options, args []string) int {
 			return
 		}
 
-		var reqPayload string
+		// Request bodies and query values can hold API keys and private text: the log never gets them.
 		// JSON and other non-upload bodies: never more than 256 MB in memory (uploads stream to disk and keep no cap)
 		if r.Body != nil && !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") &&
 			!strings.HasPrefix(r.Header.Get("Content-Type"), "application/octet-stream") {
 			r.Body = http.MaxBytesReader(w, r.Body, 256<<20)
 		}
-		// raw uploads (Files screen) can be gigabytes: never read them into memory for logging
-		if r.Body != nil && !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") &&
-			!strings.HasPrefix(r.Header.Get("Content-Type"), "application/octet-stream") {
-			// only the start is read for the log (this runs before the token check: an anonymous client must not
-			// make the bridge hold a huge body); the handler still gets the whole body, the start put back in front
-			bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
-			if len(bodyBytes) > 0 {
-				r.Body = struct {
-					io.Reader
-					io.Closer
-				}{io.MultiReader(bytes.NewReader(bodyBytes), r.Body), r.Body}
-			}
-			if err == nil && len(bodyBytes) > 0 && r.URL.Path != "/api/fs/storage" {
-				trimmed := strings.TrimSpace(string(bodyBytes))
-				if len(trimmed) > 300 {
-					reqPayload = trimmed[:300] + "... (truncated)"
-				} else {
-					reqPayload = trimmed
-				}
-			}
-		}
-
 		rec := &statusRecorder{
 			ResponseWriter: w,
 			statusCode:     http.StatusOK,
@@ -919,10 +908,7 @@ func run(options devicelink.Options, args []string) int {
 				log.Printf("\033[1;31m═══════════════════════════════════════════════════════════════\033[0m\n")
 				log.Printf("\033[1;31m[API CRASH RECOVERED SAFELY] %s %s\033[0m\n", r.Method, r.URL.Path)
 				if r.URL.RawQuery != "" {
-					log.Printf("  \033[1;33m• Query:\033[0m    %s\n", r.URL.RawQuery)
-				}
-				if reqPayload != "" {
-					log.Printf("  \033[1;33m• Payload:\033[0m  %s\n", reqPayload)
+					log.Printf("  \033[1;33m• Query:\033[0m    %s\n", queryNames(r.URL.Query()))
 				}
 				log.Printf("  \033[1;31m• Reason:\033[0m   %s\n", reason)
 				log.Printf("  \033[1;36m• Code Line:\033[0m %s\n", codeLoc)
@@ -952,10 +938,7 @@ func run(options devicelink.Options, args []string) int {
 		if isErrorResp {
 			log.Printf("\033[1;33m[API ERROR %d] %s %s\033[0m\n", rec.statusCode, r.Method, r.URL.Path)
 			if r.URL.RawQuery != "" {
-				log.Printf("  \033[33m• Query:\033[0m   %s\n", r.URL.RawQuery)
-			}
-			if reqPayload != "" {
-				log.Printf("  \033[33m• Payload:\033[0m %s\n", reqPayload)
+				log.Printf("  \033[33m• Query:\033[0m   %s\n", queryNames(r.URL.Query()))
 			}
 			if len(respStr) > 0 {
 				respSnippet := strings.TrimSpace(respStr)

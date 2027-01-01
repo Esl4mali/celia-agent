@@ -395,7 +395,7 @@ internal fun PackEditScreen(packId: String, s: PetSettings, update: PetUpdate, o
                 TextButton({ confirmDelete = true }, Modifier.fillMaxWidth()) { Text(L.pets.packs.delete, color = MaterialTheme.colorScheme.error) }
             }
         }
-        SettingsRowGroup(listOf(SettingsRowItem(ai.celiaag.ui.settings.home.SettingsHomeIcons.Store, ai.celiaag.ui.settings.home.homeAccents()[3], L.pets.store.title, onClick = store)))
+        if (ai.celiaag.ui.settings.navigation.published(SettingsSection.PET_STORE)) SettingsRowGroup(listOf(SettingsRowItem(ai.celiaag.ui.settings.home.SettingsHomeIcons.Store, ai.celiaag.ui.settings.home.homeAccents()[3], L.pets.store.title, onClick = store)))
     }
     if (confirmDelete && LocalSettingsPresented.current) SettingsRemoval(L.pets.packs.deleteConfirm(name), L.pets.packs.deleteSub,
         cancel = { confirmDelete = false }) {

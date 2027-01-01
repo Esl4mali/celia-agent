@@ -387,7 +387,7 @@ fun ChrootSetupScreen(
                 // ---------------- source
                 ChrootSection(L.settings.chrootSetup.source, L.settings.chrootSetup.whereTheUbuntuRootfsComesFrom, Icons.Outlined.Cloud) {
                     if (!restore) {
-                    ChrootRadioRow(
+                    if (prebuiltAvailable == true) ChrootRadioRow(
                         L.settings.chrootSetup.celiaUbuntuPrebuilt,
                         L.settings.chrootSetup.ubuntu2404WithSudoGit,
                         selected = source == SourceChoice.PREBUILT,

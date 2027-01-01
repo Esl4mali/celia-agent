@@ -198,7 +198,7 @@ internal fun ClaudeMcpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOp
             .searchTarget(SettingsSection.CLAUDE_PAGE, L.settings.environment.headerName, page = "MCP"),
             L.claude.settings.customServer, L.claude.settings.anyStdioHttpOrSseServer, Icons.Outlined.Add, null)
     ClaudeCard {
-        ai.celiaag.ui.settings.McpPresets(tiles, servers.size, serverList, L.common.quickPresets,
+        ai.celiaag.ui.settings.McpPresets(tiles.filter { ai.celiaag.ui.settings.navigation.published(SettingsSection.REA) || it.icon != Icons.Outlined.BugReport }, servers.size, serverList, L.common.quickPresets,
             Modifier.searchableSetting(SettingsSection.CLAUDE_PAGE, L.common.quickPresets,
                 keywords = "add mcp server browser terminal custom local remote headers", page = "MCP")) { p ->
             val req = p.request

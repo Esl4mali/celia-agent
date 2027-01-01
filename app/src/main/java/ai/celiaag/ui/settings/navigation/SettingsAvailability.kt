@@ -4,6 +4,14 @@ import ai.celiaag.BuildConfig
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.ui.settings.SettingsSection
 
+/** Pages whose downloads are not published for Celia yet. Remove one here once its files exist. */
+internal val UnpublishedPages = setOf(
+    SettingsSection.REA, SettingsSection.REA_GROUPS, SettingsSection.ANDROID_DEV,
+    SettingsSection.X11_DESKTOP, SettingsSection.PET_STORE
+)
+
+internal fun published(section: SettingsSection) = section !in UnpublishedPages
+
 /** Immutable inputs so background indexing and foreground navigation apply the same page gates.
  * The chat adapter supplies only enabled agents with bindings in this window. */
 internal data class SettingsAvailability(
@@ -16,7 +24,7 @@ internal data class SettingsAvailability(
     val pcActive: Boolean = false,
     val analyticsAvailable: Boolean = false,
 ) {
-    fun allows(section: SettingsSection): Boolean = when (section) {
+    fun allows(section: SettingsSection): Boolean = published(section) && when (section) {
         SettingsSection.CLAUDE, SettingsSection.CLAUDE_PAGE -> AgentKind.CLAUDE in agents
         SettingsSection.OPENCODE, SettingsSection.OPENCODE_PAGE -> AgentKind.OPENCODE in agents
         SettingsSection.CODEX, SettingsSection.CODEX_PAGE -> AgentKind.CODEX in agents

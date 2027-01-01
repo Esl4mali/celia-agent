@@ -686,14 +686,14 @@ fun UserMessageBubble(
                 Icon(
                     imageVector = Icons.Outlined.History,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(12.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 Text(
                     text = L.components.messageBubble.restorePoint,
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -709,122 +709,61 @@ fun UserMessageBubble(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Copy Prompt
-                IconButton(
-                    onClick = {
-                        if (copyText("Copied Prompt", message.content)) Toast.makeText(context, L.components.messageBubble.copiedPrompt, Toast.LENGTH_SHORT).show()
-                        showUserActions = false
-                    },
-                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = ChatActionIcons.Copy,
-                        contentDescription = L.common.copy,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        modifier = Modifier.size(16.dp)
-                    )
+                MessageAction(ChatActionIcons.Copy, L.common.copy) {
+                    if (copyText("Copied Prompt", message.content)) Toast.makeText(context, L.components.messageBubble.copiedPrompt, Toast.LENGTH_SHORT).show()
+                    showUserActions = false
                 }
-
-                // The full prompt as sent, hidden parts included
-                Spacer(modifier = Modifier.width(2.dp))
-                IconButton(
-                    onClick = {
+                if (canEdit) MessageAction(ChatActionIcons.Edit, L.components.messageBubble.undoAndEditPrompt) {
+                    onEdit(message)
+                    showUserActions = false
+                }
+                val more = rememberChatAnchor(message.id)
+                var moreOpen by remember(message.id) { mutableStateOf(false) }
+                MessageAction(Icons.Outlined.MoreHoriz, L.components.a11y.showMessageActions,
+                    Modifier.chatAnchor(more, MessageActionSize / 2)) { moreOpen = true }
+                ChatDropdownMenu(more, moreOpen, { moreOpen = false }, visual = { Icon(Icons.Outlined.MoreHoriz, null) }) {
+                    // The full prompt as sent. The detail counts the hidden blocks Celia added to it.
+                    ChatMenuRow(L.components.messageBubble.viewFullPrompt, Icons.Outlined.Visibility,
+                        detail = if (contextBlocks > 0) L.components.messageBubble.contextSent(contextBlocks) else null) {
+                        moreOpen = false
                         showFullPrompt = true
-                        showUserActions = false
-                    },
-                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Visibility,
-                        contentDescription = L.components.messageBubble.viewFullPrompt,
-                        // coloured when Celia added context to this prompt
-                        tint = if (contextBlocks > 0) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                // "+2": the hidden blocks sent along (the eye shows them)
-                if (contextBlocks > 0) {
-                    Text(
-                        text = L.components.messageBubble.contextSent(contextBlocks),
-                        fontSize = 10.5.sp,
-                        color = ClaudeTerracotta,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(role = Role.Button, onClickLabel = L.components.messageBubble.viewFullPrompt) {
-                                showFullPrompt = true
-                                showUserActions = false
-                            }
-                            .padding(horizontal = 3.dp, vertical = 2.dp)
-                    )
-                }
-
-                if (canRetry) {
-                    Spacer(Modifier.width(2.dp))
-                    IconButton(
-                        onClick = { showUserActions = false; onRetry(message) },
-                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                    ) {
-                        Icon(ChatActionIcons.Refresh, L.components.messageBubble.retryPrompt,
-                            Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-
-                // Edit Prompt
-                if (canEdit) Spacer(modifier = Modifier.width(2.dp))
-                if (canEdit) IconButton(
-                    onClick = {
-                        onEdit(message)
-                        showUserActions = false
-                    },
-                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = ChatActionIcons.Edit,
-                        contentDescription = L.components.messageBubble.undoAndEditPrompt,
-                        tint = ClaudeTerracotta,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                // Go back to the project checkpoint saved before this message
-                if (checkpoint != null && onRestoreCheckpoint != null) {
-                    Spacer(modifier = Modifier.width(2.dp))
-                    IconButton(
-                        onClick = {
+                    if (canRetry) ChatMenuRow(L.components.messageBubble.retryPrompt, ChatActionIcons.Refresh) {
+                        moreOpen = false
+                        onRetry(message)
+                    }
+                    if (checkpoint != null && onRestoreCheckpoint != null) {
+                        ChatMenuRow(L.components.messageBubble.restoreToBeforeThisMessage, Icons.Outlined.History) {
+                            moreOpen = false
                             onRestoreCheckpoint(message)
-                            showUserActions = false
-                        },
-                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.History,
-                            contentDescription = L.components.messageBubble.restoreToBeforeThisMessage,
-                            tint = ai.celiaag.theme.AppColors.info,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        }
                     }
-                }
-
-                val payloadToShow = message.rawContent ?: message.rawPayload
-                if (isDevModeEnabled && !payloadToShow.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.width(2.dp))
-                    IconButton(
-                        onClick = {
+                    val payloadToShow = message.rawContent ?: message.rawPayload
+                    if (isDevModeEnabled && !payloadToShow.isNullOrBlank()) {
+                        ChatMenuRow(L.components.messageBubble.viewRawRequestPayload, Icons.Outlined.DataObject) {
+                            moreOpen = false
                             onViewRawPayload?.invoke(payloadToShow)
-                            showUserActions = false
-                        },
-                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DataObject,
-                            contentDescription = L.components.messageBubble.viewRawRequestPayload,
-                            tint = ai.celiaag.theme.AppColors.accentTeal,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+internal val MessageActionSize = 40.dp
+
+/** One action under a message: a full-size target with a readable icon. */
+@Composable
+private fun MessageAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick: () -> Unit
+) {
+    IconButton(onClick, modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(MessageActionSize)) {
+        Icon(icon, label, Modifier.size(18.dp), tint = tint)
     }
 }
 
@@ -885,22 +824,16 @@ fun AssistantMessageFooter(
         enter = ActionEnter, exit = ActionExit, modifier = modifier
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 6.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 9.dp, end = 14.dp, bottom = 2.dp)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = copyReply,
-                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-            ) {
-                Icon(
-                    imageVector = if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
-                    contentDescription = if (copied) L.common.copied else L.components.messageBubble.copyMessage,
-                    tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            MessageAction(
+                if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
+                if (copied) L.common.copied else L.components.messageBubble.copyMessage,
+                tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = copyReply
+            )
 
             MessageReadAloudControls(
                 messageId = message.id,
@@ -909,17 +842,7 @@ fun AssistantMessageFooter(
 
             // a mistaken tap must not replace the reply: ask first
             var confirmRetry by remember { mutableStateOf(false) }
-            if (canRetry) IconButton(
-                onClick = { confirmRetry = true },
-                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-            ) {
-                Icon(
-                    imageVector = ChatActionIcons.Refresh,
-                    contentDescription = L.components.messageBubble.regenerateResponse,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            if (canRetry) MessageAction(ChatActionIcons.Refresh, L.components.messageBubble.regenerateResponse) { confirmRetry = true }
             if (confirmRetry) {
                 AlertDialog(
                     onDismissRequest = { confirmRetry = false },
@@ -943,32 +866,15 @@ fun AssistantMessageFooter(
             }
 
             val payloadToShow = message.rawContent ?: message.rawPayload
-            if (!payloadToShow.isNullOrBlank()) {
-                IconButton(
-                    onClick = { onViewRawPayload?.invoke(payloadToShow) },
-                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DataObject,
-                        contentDescription = L.components.messageBubble.viewRawRequestPayload,
-                        tint = ai.celiaag.theme.AppColors.accentTeal,
-                        modifier = Modifier.size(16.dp)
-                    )
+            if (isDevModeEnabled && !payloadToShow.isNullOrBlank()) {
+                MessageAction(Icons.Outlined.DataObject, L.components.messageBubble.viewRawRequestPayload) {
+                    onViewRawPayload?.invoke(payloadToShow)
                 }
             }
 
             if (onShowArtifacts != null && artifactsCount > 0) {
-                IconButton(
-                    onClick = onShowArtifacts,
-                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Layers,
-                        contentDescription = L.components.a11y.viewArtifacts(artifactsCount),
-                        tint = ClaudeTerracotta,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                MessageAction(Icons.Outlined.Layers, L.components.a11y.viewArtifacts(artifactsCount),
+                    tint = ClaudeTerracotta, onClick = onShowArtifacts)
             }
             val usage = message.tokenUsage
             if (showStats && usage != null) {

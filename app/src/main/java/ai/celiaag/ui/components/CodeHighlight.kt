@@ -102,6 +102,9 @@ object CodeBlockCache {
     /** Blocks longer than this are highlighted off the main thread (see CodeBlock). */
     const val ASYNC_HIGHLIGHT_CHARS = 40_000
 
+    /** The least time between two colourings of a block that is still being written. */
+    const val GROWING_PAUSE_MS = 200L
+
     /** Room for highlighted blocks, in estimated bytes: hundreds of normal blocks, only a few giant ones. */
     private const val MAX_BYTES = 16 * 1024 * 1024
 
@@ -133,9 +136,24 @@ object CodeBlockCache {
         val key = keyOf(code, language, ink)
         val hit = cache.get(key)
         if (hit != null) return hit
-        val cached = split(highlightSyntax(code, key.language, ink))
+        val cached = highlight(code, language, ink)
         cache.put(key, cached)
         return cached
+    }
+
+    /** [code] coloured, without keeping the result. */
+    fun highlight(code: String, language: String, ink: ThemeColors): CachedCodeBlock =
+        split(highlightSyntax(code, language.lowercase().trim(), ink))
+
+    fun put(code: String, language: String, ink: ThemeColors, block: CachedCodeBlock) {
+        cache.put(keyOf(code, language, ink), block)
+    }
+
+    /** [code] with the colours of [earlier] when it only continues that text; the new end stays plain. */
+    fun extend(earlier: CachedCodeBlock?, code: String): CachedCodeBlock {
+        val known = earlier?.fullText ?: return plain(code)
+        if (!code.startsWith(known.text)) return plain(code)
+        return split(AnnotatedString.Builder(known).apply { append(code.substring(known.length)) }.toAnnotatedString())
     }
 
     /** Drops part of the cache (Android/Desktop memory pressure): [fraction] of the room is kept. */

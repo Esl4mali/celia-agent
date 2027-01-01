@@ -137,7 +137,7 @@ internal fun AntigravityMcp(
                     .searchTarget(SettingsSection.MCP, L.settings.environment.headerName),
                     L.codex.mcp.customServer, L.codex.mcp.anyRemoteHttpOrLocalCommand, Icons.Outlined.Add, null)
             ).filterNotNull()
-            McpPresets(presets, mcpServers.size, serverList, L.settings.dialog.quickPresetsTemplates,
+            McpPresets(presets.filter { it.icon != Icons.Outlined.BugReport || ai.celiaag.ui.settings.navigation.published(SettingsSection.REA) }, mcpServers.size, serverList, L.settings.dialog.quickPresetsTemplates,
                 Modifier.searchableSetting(SettingsSection.MCP, L.settings.dialog.quickPresetsTemplates,
                     keywords = "browser terminal notes stitch built-in")) { p ->
                 val found = p.spec?.let { existing(it) }

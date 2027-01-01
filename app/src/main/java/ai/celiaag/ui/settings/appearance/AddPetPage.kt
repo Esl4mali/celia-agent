@@ -110,7 +110,7 @@ internal fun AddPetPage(update: PetUpdate, onCloseSettings: () -> Unit, store: (
 
     SettingsList {
         item("actions") {
-            SettingsCardRow(0, 2) {
+            SettingsCardRow(0, if (ai.celiaag.ui.settings.navigation.published(SettingsSection.PET_STORE)) 2 else 1) {
                 if (busy && review == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 TextButton({
                     picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
@@ -124,7 +124,7 @@ internal fun AddPetPage(update: PetUpdate, onCloseSettings: () -> Unit, store: (
                     Text(L.pets.packs.makeWithAi)
                 }
             }
-            SettingsRow(SettingsRowItem(ai.celiaag.ui.settings.home.SettingsHomeIcons.Store, ai.celiaag.ui.settings.home.homeAccents()[3],
+            if (ai.celiaag.ui.settings.navigation.published(SettingsSection.PET_STORE)) SettingsRow(SettingsRowItem(ai.celiaag.ui.settings.home.SettingsHomeIcons.Store, ai.celiaag.ui.settings.home.homeAccents()[3],
                 L.pets.store.title, onClick = store), 1, 2, settingsCardColor())
         }
     }

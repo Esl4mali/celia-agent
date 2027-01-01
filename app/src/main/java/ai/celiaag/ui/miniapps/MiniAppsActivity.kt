@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.ui.draw.alpha
@@ -161,9 +160,6 @@ private fun MiniAppsScreen(activity: MiniAppsActivity, onBack: () -> Unit) {
                 title = { Text(L.miniapps.activity.miniApps, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.common.back) } },
                 actions = {
-                    IconButton(onClick = { context.startActivity(android.content.Intent(context, MiniAppStoreActivity::class.java)) }) {
-                        Icon(Icons.Outlined.Storefront, L.miniapps.activity.getApps)
-                    }
                     Box {
                         IconButton(onClick = { developerMenu = true }) {
                             Icon(Icons.Outlined.Code, L.miniapps.miniAppActivity.developerMenu,
@@ -234,9 +230,6 @@ private fun MiniAppsScreen(activity: MiniAppsActivity, onBack: () -> Unit) {
                 Icon(Icons.Outlined.Apps, null, Modifier.padding(bottom = 16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(L.miniapps.activity.noMiniAppsYet, style = MaterialTheme.typography.titleMedium)
                 FolderProblems()
-                androidx.compose.material3.Button(onClick = { context.startActivity(android.content.Intent(context, MiniAppStoreActivity::class.java)) }, modifier = Modifier.padding(top = 16.dp)) {
-                    Text(L.miniapps.activity.getApps)
-                }
                 Text(
                     L.miniapps.activity.askAnAgentToBuildOne,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,

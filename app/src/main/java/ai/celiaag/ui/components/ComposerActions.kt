@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -60,7 +61,7 @@ internal fun ComposerActions(
     onStop: () -> Unit,
     onPrimary: () -> Unit
 ) {
-    val button = if (rememberTalkBackOn()) 48.dp else 40.dp
+    val regular = if (rememberTalkBackOn()) 48.dp else 40.dp
     val colors = MaterialTheme.colorScheme
     val choices = LocalComposerChoices.current
     val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -71,15 +72,13 @@ internal fun ComposerActions(
     val call = onCall.takeUnless { quick != null && separateStop }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val modelSpace = with(LocalDensity.current) { 96.sp.toDp() }
-        val buttons = 3 + (if (separateStop) 1 else 0) + (if (call != null) 1 else 0) + (if (onDictate != null) 1 else 0)
-        val quickSlot = if (button > 40.dp) button else 34.dp
-        val quickSpace = if (quick != null) quickSlot * QuickOrder.size else 0.dp
-        val overflow = call != null && onDictate != null && maxWidth < button * buttons + modelSpace + quickSpace
-        val buttonSpace = button * (if (overflow) buttons - 1 else buttons)
-        // Without room the same controls remain in the options menu.
-        val showQuick = quick != null && maxWidth - buttonSpace - quickSpace >= minOf(80.dp, modelSpace)
-        val reserved = buttonSpace + if (showQuick) quickSpace else 0.dp
-        val narrow = maxWidth - reserved < minOf(80.dp, modelSpace)
+        val layout = composerRow(maxWidth, modelSpace, regular, quick != null, separateStop, call != null, onDictate != null)
+        val button = layout.button
+        val quickSlot = layout.quickSlot
+        val showQuick = layout.showQuick
+        val overflow = layout.overflow
+        val narrow = layout.narrow
+        val dictate = onDictate.takeIf { layout.dictate }
         val stacked = narrow && maxHeight >= 132.dp
         val model: @Composable (Modifier) -> Unit = { space ->
             Surface(
@@ -107,7 +106,7 @@ internal fun ComposerActions(
                     if (choices != null) Box(Modifier.size(button)) { AgentControlsButton(button) }
                     if (!stacked) model(if (narrow) Modifier.width(modelSpace) else Modifier.weight(1f))
                     if (showQuick && quick != null) QuickControls(quick, quickSlot)
-                    if (overflow && call != null && onDictate != null) {
+                    if (overflow && call != null && dictate != null) {
                         val anchor = rememberChatAnchor()
                         var open by remember(anchor) { mutableStateOf(false) }
                         IconButton({ open = true }, Modifier.size(button).chatAnchor(anchor, button / 2)) {
@@ -116,7 +115,7 @@ internal fun ComposerActions(
                         }
                         ChatDropdownMenu(anchor, open, { open = false }, visual = { Icon(Icons.Default.MoreHoriz, null) }) {
                             ChatMenuRow(callLabel, Icons.Rounded.HeadsetMic, active = callActive) { open = false; call() }
-                            ChatMenuRow(dictateLabel, Icons.Rounded.GraphicEq) { open = false; onDictate() }
+                            ChatMenuRow(dictateLabel, Icons.Rounded.GraphicEq) { open = false; dictate() }
                         }
                     } else {
                         if (call != null) {
@@ -125,8 +124,8 @@ internal fun ComposerActions(
                                     tint = if (callActive) colors.primary else colors.onSurfaceVariant)
                             }
                         }
-                        if (onDictate != null) {
-                            IconButton(onDictate, Modifier.size(button)) {
+                        if (dictate != null) {
+                            IconButton(dictate, Modifier.size(button)) {
                                 Icon(Icons.Rounded.GraphicEq, dictateLabel, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
                             }
                         }
@@ -139,6 +138,34 @@ internal fun ComposerActions(
             }
         }
     }
+}
+
+/** What fits in the composer's action row. Sizes are measured against [maxWidth]. */
+internal data class ComposerRow(
+    val button: Dp, val quickSlot: Dp, val showQuick: Boolean,
+    val overflow: Boolean, val dictate: Boolean, val narrow: Boolean
+)
+
+/** On a small phone the buttons tighten a little, so context, permissions and effort stay next to the model. */
+internal fun composerRow(
+    maxWidth: Dp, modelSpace: Dp, regular: Dp, quick: Boolean, stop: Boolean, call: Boolean, dictate: Boolean
+): ComposerRow {
+    fun row(button: Dp, slot: Dp, model: Dp, dictate: Boolean): ComposerRow {
+        val buttons = 3 + (if (stop) 1 else 0) + (if (call) 1 else 0) + (if (dictate) 1 else 0)
+        val quickSpace = if (quick) slot * QuickOrder.size else 0.dp
+        val overflow = call && dictate && maxWidth < button * buttons + modelSpace + quickSpace
+        val buttonSpace = button * (if (overflow) buttons - 1 else buttons)
+        val least = minOf(model, modelSpace)
+        // Without room the same controls remain in the options menu.
+        val showQuick = quick && maxWidth - buttonSpace - quickSpace >= least
+        val reserved = buttonSpace + if (showQuick) quickSpace else 0.dp
+        return ComposerRow(button, slot, showQuick, overflow, dictate, maxWidth - reserved < least)
+    }
+    val large = regular > 40.dp
+    val usual = row(regular, if (large) regular else 34.dp, 80.dp, dictate)
+    if (!quick || usual.showQuick || large) return usual
+    // Dictation gives up its place only while typing over a running reply, as calls do.
+    return row(36.dp, 32.dp, 64.dp, dictate && !stop).takeIf { it.showQuick } ?: usual
 }
 
 @Composable

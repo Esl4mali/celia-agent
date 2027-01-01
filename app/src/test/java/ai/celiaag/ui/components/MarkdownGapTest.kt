@@ -15,8 +15,8 @@ class MarkdownGapTest {
     @Test fun blockPairsRespectPrecedenceAndScaleWithTheMessageFont() {
         val pairs = listOf(
             Triple(null, paragraph, 0f),
-            Triple(paragraph, paragraph, 11f),
-            Triple(paragraph, title, 22f),
+            Triple(paragraph, paragraph, 14f),
+            Triple(paragraph, title, 28f),
             Triple(paragraph, title.copy(level = 2), 26f),
             Triple(paragraph, title.copy(level = 6), 20f),
             Triple(title, title.copy(level = 2), 8f),

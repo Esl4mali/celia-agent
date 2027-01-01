@@ -22,24 +22,24 @@ private val centered = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHei
 internal class ChatType private constructor(thinking: Boolean, family: FontFamily, mono: FontFamily) {
     val body = TextStyle(
         fontFamily = family,
-        fontSize = if (thinking) 13.5.sp else 16.sp,
-        lineHeight = if (thinking) 21.sp else 25.sp,
-        letterSpacing = if (thinking) 0.sp else 0.1.sp,
+        fontSize = if (thinking) 12.5.sp else 14.5.sp,
+        lineHeight = if (thinking) 18.5.sp else 21.5.sp,
+        letterSpacing = if (thinking) 0.sp else 0.05.sp,
         lineHeightStyle = centered,
         textDirection = TextDirection.Content
     )
     val code = TextStyle(
-        fontFamily = mono, fontSize = if (thinking) 12.sp else 13.sp,
-        lineHeight = if (thinking) 18.sp else 20.sp, lineHeightStyle = centered,
+        fontFamily = mono, fontSize = if (thinking) 11.5.sp else 12.5.sp,
+        lineHeight = if (thinking) 17.sp else 18.5.sp, lineHeightStyle = centered,
         textDirection = TextDirection.Ltr
     )
-    val table = body.copy(fontSize = if (thinking) 13.sp else 14.sp, lineHeight = if (thinking) 19.sp else 21.sp)
+    val table = body.copy(fontSize = if (thinking) 12.sp else 13.sp, lineHeight = if (thinking) 17.5.sp else 19.sp)
     private val bold = body.copy(fontWeight = FontWeight.Bold)
-    private val headings = if (thinking) listOf(bold.copy(fontSize = 14.sp)) else listOf(
-        bold.copy(fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
-        bold.copy(fontSize = 18.sp, lineHeight = 26.sp, letterSpacing = (-0.1).sp),
-        bold.copy(fontSize = 16.5.sp, lineHeight = 24.sp),
-        bold.copy(fontSize = 16.sp, lineHeight = 24.sp)
+    private val headings = if (thinking) listOf(bold.copy(fontSize = 13.5.sp)) else listOf(
+        bold.copy(fontSize = 17.5.sp, lineHeight = 24.sp, letterSpacing = (-0.15).sp),
+        bold.copy(fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.1).sp),
+        bold.copy(fontSize = 15.sp, lineHeight = 21.sp),
+        bold.copy(fontSize = 14.5.sp, lineHeight = 20.sp)
     )
     fun heading(level: Int) = headings[(level - 1).coerceIn(headings.indices)]
 
@@ -47,17 +47,17 @@ internal class ChatType private constructor(thinking: Boolean, family: FontFamil
         val answer by derivedStateOf { ChatType(false, ThemeFonts.chatFamily, ThemeFonts.monoFamily) }
         val thinking by derivedStateOf { ChatType(true, ThemeFonts.chatFamily, ThemeFonts.monoFamily) }
         val user by derivedStateOf {
-            TextStyle(fontFamily = ThemeFonts.chatFamily, fontSize = 16.sp, lineHeight = 23.sp, lineHeightStyle = centered,
+            TextStyle(fontFamily = ThemeFonts.chatFamily, fontSize = 14.5.sp, lineHeight = 20.5.sp, lineHeightStyle = centered,
                 textDirection = TextDirection.Content)
         }
-        val editor by derivedStateOf { user.copy(lineHeight = 22.sp) }
+        val editor by derivedStateOf { user.copy(lineHeight = 20.sp) }
         private fun interfaceStyle(style: TextStyle) = derivedStateOf { style.copy(fontFamily = ThemeFonts.appFamily) }
 
-        val title by interfaceStyle(TextStyle(fontSize = 15.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold))
-        val project by interfaceStyle(TextStyle(fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal))
-        val effort by interfaceStyle(TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp))
-        val history by interfaceStyle(TextStyle(fontSize = 15.5.sp))
-        val subtitle by interfaceStyle(TextStyle(fontSize = 12.sp))
-        val section by interfaceStyle(TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium))
+        val title by interfaceStyle(TextStyle(fontSize = 15.sp, lineHeight = 18.5.sp, fontWeight = FontWeight.SemiBold))
+        val project by interfaceStyle(TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal))
+        val effort by interfaceStyle(TextStyle(fontSize = 12.sp, lineHeight = 15.5.sp))
+        val history by interfaceStyle(TextStyle(fontSize = 14.sp))
+        val subtitle by interfaceStyle(TextStyle(fontSize = 11.5.sp))
+        val section by interfaceStyle(TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium))
     }
 }

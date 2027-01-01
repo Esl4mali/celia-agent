@@ -40,6 +40,7 @@ import ai.celiaag.domain.model.ModelQuota
 import ai.celiaag.domain.model.QuotaWindowUi
 import ai.celiaag.domain.model.QuotaAgent
 import ai.celiaag.domain.model.QuotaGroup
+import ai.celiaag.domain.model.QuotaPillWindow
 import ai.celiaag.domain.model.QuotaSummaryResponse
 import ai.celiaag.theme.QuotaAmber
 import ai.celiaag.theme.QuotaGreen
@@ -67,6 +68,7 @@ fun AgyModelPicker(
     val context = LocalContext.current
     remember { ModelGroupPrefs.init(context) }
     val overrides by ModelGroupPrefs.overrides(QuotaAgent.AGY).collectAsState()
+    val pillPref by ModelGroupPrefs.pillWindow(QuotaAgent.AGY).collectAsState()
     val search = rememberTextFieldState()
     val query = search.text.toString()
     val pick: (String) -> Unit = { id ->
@@ -132,16 +134,16 @@ fun AgyModelPicker(
                 modelCardGridItems(section.families, keyPrefix = "m_${section.group?.id ?: "none"}", itemKey = { it.baseId }) { family ->
                     val isActive = family.variants.any { it.model.id == selectedModelId }
                     val target = family.pickVariant(selectedModelId, currentLevel)
-                    val modelQuotas = if (section.group == null && family != current) quotaById[target.model.id]?.pickerWindows().orEmpty() else emptyList()
+                    val cardQuota = section.group?.pillWindow(pillPref) ?: quotaById[target.model.id]?.pickerWindows()?.let { ws ->
+                        if (pillPref == QuotaPillWindow.WEEKLY) ws.lastOrNull() else ws.firstOrNull()
+                    }
                     ModelChoiceCard(
                         title = family.baseName,
-                        specs = modelSpecsLine(target.model, family.variants),
+                        specs = modelCardDescription(target.model, family.variants),
                         selected = isActive,
                         accent = accent,
                         onClick = { pick(target.model.id) },
-                        footer = if (modelQuotas.isEmpty()) null else ({
-                            modelQuotas.forEach { window -> QuotaMeter(window, Modifier.padding(top = 4.dp)) }
-                        })
+                        quota = cardQuota
                     )
                 }
             }

@@ -56,8 +56,8 @@ internal object ModernUi {
     }
 
     data class SessionDetails(
-        val icons: Boolean = false,
-        val colorIcons: Boolean = false,
+        val icons: Boolean = true,
+        val colorIcons: Boolean = true,
         val names: Boolean = false,
         val projects: Boolean = false,
         val times: Boolean = false
@@ -91,7 +91,7 @@ internal object ModernUi {
         private set
     var monochromeFilters by mutableStateOf(false)
         private set
-    var monochromePicker by mutableStateOf(true)
+    var monochromePicker by mutableStateOf(false)
         private set
     var compact by mutableStateOf(true)
         private set
@@ -126,9 +126,11 @@ internal object ModernUi {
         menuMotion = prefs.getBoolean("menu_motion", Build.VERSION.SDK_INT >= 35 && !economical && motionSupported)
         val savedMarker = prefs.getString("chat_agent_marker", null)
         // Preserve the chosen identity, never infer a request for project names or timestamps.
+        val defaultIcons = savedMarker == null || savedMarker == "MONO" || savedMarker == "COLOR"
+        val defaultColorIcons = savedMarker == null || savedMarker == "COLOR"
         details = SessionDetails(
-            icons = prefs.getBoolean("history_icons", savedMarker == "MONO" || savedMarker == "COLOR"),
-            colorIcons = prefs.getBoolean("history_color_icons", savedMarker == "COLOR"),
+            icons = prefs.getBoolean("history_icons", defaultIcons),
+            colorIcons = prefs.getBoolean("history_color_icons", defaultColorIcons),
             names = prefs.getBoolean("history_names", savedMarker == "NAME"),
             projects = prefs.getBoolean("history_projects", false),
             times = prefs.getBoolean("history_times", false)
@@ -137,7 +139,7 @@ internal object ModernUi {
         filterRowColors = prefs.getBoolean("history_filter_row_colors", true)
         controlChips = prefs.getBoolean("chat_control_chips", false)
         monochromeFilters = prefs.getBoolean("chat_monochrome_filters", false)
-        monochromePicker = prefs.getBoolean("chat_monochrome_picker", true)
+        monochromePicker = prefs.getBoolean("chat_monochrome_picker", false)
         compact = prefs.getBoolean("chat_compact_agents", true)
     }
 

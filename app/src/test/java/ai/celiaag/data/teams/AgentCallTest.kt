@@ -7,7 +7,7 @@ import ai.celiaag.data.teams.chats.resolveNewChatCall
 import ai.celiaag.data.teams.run.Persona
 import ai.celiaag.domain.model.ChatMessage
 import ai.celiaag.domain.model.MessageRole
-import ai.celiaag.ui.teams.agentGridColumns
+import ai.celiaag.ui.teams.agentCardDescription
 import ai.celiaag.ui.teams.filterMentionCandidates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,9 +74,10 @@ class AgentCallTest {
         assertEquals(NewChatCallMode.GROUP, resolveNewChatCall(listOf(coder.id, designer.id), hasPriorMessages = false))
     }
 
-    @Test fun agentGridColumnsStaysCompactAndBounded() {
-        assertEquals(3, agentGridColumns(120f))
-        assertEquals(4, agentGridColumns(260f))
-        assertEquals(5, agentGridColumns(420f))
+    @Test fun agentCardDescriptionCombinesRoleAboutOrFallsBackToAgentName() {
+        assertEquals("Designer · UI systems", agentCardDescription(designer.copy(role = "Designer", about = "UI systems")))
+        assertEquals("UI designer", agentCardDescription(designer.copy(role = "UI designer", about = "")))
+        assertEquals("Reviews PRs", agentCardDescription(coder.copy(role = "", about = "Reviews PRs")))
+        assertEquals("Claude Code", agentCardDescription(coder.copy(role = "", about = "")))
     }
 }

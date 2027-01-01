@@ -4,8 +4,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardDescription
 import ai.celiaag.ui.models.modelCardGridItems
-import ai.celiaag.ui.models.modelSpecsLine
 import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.NoModelMatches
 import androidx.compose.foundation.layout.Spacer
@@ -96,7 +96,7 @@ fun OpenCodeModelPicker(backend: OpenCodeChatBackend, onDismiss: () -> Unit) {
                 modelCardGridItems(list, keyPrefix = "oc_$provider", itemKey = { it.id }) { m ->
                     ModelChoiceCard(
                         title = m.displayName,
-                        specs = modelSpecsLine(m),
+                        specs = modelCardDescription(m),
                         selected = m.id == selected,
                         accent = OpenCodeAccent,
                         onClick = {

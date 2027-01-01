@@ -5,7 +5,10 @@ package ai.celiaag.ui.models
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.domain.model.AiModel
 import ai.celiaag.domain.model.ModelFamily
+import ai.celiaag.domain.model.QuotaWindowUi
+import ai.celiaag.domain.model.quotaPercentText
 import ai.celiaag.i18n.L
+import ai.celiaag.i18n.LanguageManager
 import ai.celiaag.theme.ChatType
 import ai.celiaag.ui.components.AgentLogo
 import ai.celiaag.ui.components.ChatDropdownMenu
@@ -16,6 +19,7 @@ import ai.celiaag.ui.components.LocalTalkBackOn
 import ai.celiaag.ui.components.RefreshIconButton
 import ai.celiaag.ui.components.accent
 import ai.celiaag.ui.components.label
+import ai.celiaag.ui.components.readableTint
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -327,6 +331,99 @@ internal fun <T> LazyListScope.modelCardGridItems(
     }
 }
 
+internal fun formatCardQuotaBadge(window: QuotaWindowUi): String {
+    val pct = quotaPercentText(window.remaining, oneDecimal = false)
+    val label = window.label.trim()
+    return if (label.isNotEmpty()) "$label $pct" else pct
+}
+
+private fun isGenericModelDescription(desc: String): Boolean {
+    if (desc.isBlank()) return true
+    val lower = desc.lowercase(java.util.Locale.ROOT)
+    return lower == "google gemini via antigravity" ||
+        lower == "anthropic claude via antigravity" ||
+        lower == "other model via antigravity" ||
+        desc.equals(L.model.models.googleGeminiViaAntigravity, ignoreCase = true) ||
+        desc.equals(L.model.models.anthropicClaudeViaAntigravity, ignoreCase = true) ||
+        desc.equals(L.model.models.otherModelViaAntigravity, ignoreCase = true)
+}
+
+private fun stripLeadingTitlePrefix(desc: String, title: String): String {
+    val trimmedTitle = title.trim()
+    if (trimmedTitle.isEmpty()) return desc
+    for (sep in listOf(" · ", " - ", " — ", ": ")) {
+        val prefix = "$trimmedTitle$sep"
+        if (desc.startsWith(prefix, ignoreCase = true)) {
+            val rest = desc.substring(prefix.length).trim()
+            if (rest.isNotEmpty()) return rest
+        }
+    }
+    return desc
+}
+
+private fun inferModelRoleDescription(model: AiModel, arabic: Boolean): String {
+    val haystack = "${model.baseName} ${model.displayName} ${model.id} ${model.key}".lowercase(java.util.Locale.ROOT)
+    return when {
+        haystack.contains("opus") -> if (arabic) "الأذكى للمهام المعقدة والتفكير العميق" else "Most capable for complex reasoning and deep work"
+        haystack.contains("sonnet") -> if (arabic) "متوازن وذكي للبرمجة والمهام اليومية" else "Balanced intelligence for everyday coding and tasks"
+        haystack.contains("haiku") -> if (arabic) "سريع وخفيف للردود والمهام البسيطة" else "Fast and lightweight for quick answers"
+        haystack.contains("flash-lite") || haystack.contains("flash lite") ->
+            if (arabic) "فائق السرعة واقتصادي للمهام السريعة" else "Ultra-fast and economical for quick tasks"
+        haystack.contains("flash") -> if (arabic) "سريع وعملي للاستخدام اليومي" else "Fast everyday model built for speed"
+        haystack.contains("argon") || haystack.contains("ultra") || haystack.contains("reasoner") ||
+            Regex("\\b(o1|o3|o4|r1)\\b").containsMatchIn(haystack) ->
+            if (arabic) "تفكير عميق لحل المسائل الصعبة والمعقدة" else "Deep reasoning for difficult, multi-step problems"
+        haystack.contains("codex") || haystack.contains("coder") ->
+            if (arabic) "متخصص في البرمجة وتطوير المشاريع" else "Specialized for coding and software engineering"
+        haystack.contains("pro") -> if (arabic) "تفكير متقدم للمهام الصعبة والتحليل" else "Advanced reasoning for complex work and analysis"
+        haystack.contains("mini") || haystack.contains("nano") || haystack.contains("small") ->
+            if (arabic) "سريع وخفيف للمهام اليومية" else "Fast, compact model for everyday tasks"
+        haystack.contains("gpt") || haystack.contains("deepseek") ->
+            if (arabic) "ذكي ومتعدد المهام للبرمجة والمحادثة" else "Versatile model for coding, writing, and chat"
+        else -> ""
+    }
+}
+
+internal fun modelCardDescription(
+    model: AiModel,
+    variants: List<ModelVariant> = emptyList(),
+    extra: String? = null,
+    arabic: Boolean = LanguageManager.currentId.contains("ar", ignoreCase = true)
+): String {
+    val rawDesc = model.description.trim()
+    if (!isGenericModelDescription(rawDesc)) {
+        val title = model.baseName.ifBlank { model.displayName }
+        return stripLeadingTitlePrefix(rawDesc, title)
+    }
+    val inferred = inferModelRoleDescription(model, arabic)
+    if (inferred.isNotBlank()) return inferred
+    val extraText = extra?.trim().orEmpty()
+    if (extraText.isNotBlank()) return extraText
+    return modelSpecsLine(model, variants)
+}
+
+@Composable
+private fun ModelQuotaBadge(window: QuotaWindowUi) {
+    val color = quotaLeftColor(window.remaining)
+    val ink = readableTint(color, MaterialTheme.colorScheme.surface)
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = color.copy(alpha = 0.14f),
+        modifier = Modifier.padding(top = 1.dp)
+    ) {
+        Text(
+            text = formatCardQuotaBadge(window),
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ink,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+        )
+    }
+}
+
 @Composable
 internal fun RowScope.ModelChoiceCard(
     title: String,
@@ -334,6 +431,7 @@ internal fun RowScope.ModelChoiceCard(
     selected: Boolean,
     accent: Color,
     onClick: () -> Unit,
+    quota: QuotaWindowUi? = null,
     warnSpecs: Boolean = false,
     footer: (@Composable ColumnScope.() -> Unit)? = null
 ) {
@@ -353,21 +451,27 @@ internal fun RowScope.ModelChoiceCard(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(verticalAlignment = Alignment.Top) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     text = title,
-                    fontSize = 12.5.sp,
-                    lineHeight = 15.5.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
                     color = colors.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (quota != null) {
+                    ModelQuotaBadge(quota)
+                }
                 if (selected) {
-                    Spacer(Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
@@ -380,9 +484,9 @@ internal fun RowScope.ModelChoiceCard(
                 Text(
                     text = specs,
                     fontSize = 10.5.sp,
-                    lineHeight = 13.5.sp,
-                    color = if (warnSpecs) ai.celiaag.theme.QuotaAmber else colors.onSurfaceVariant.copy(alpha = 0.85f),
-                    maxLines = 3,
+                    lineHeight = 14.sp,
+                    color = if (warnSpecs) ai.celiaag.theme.QuotaAmber else colors.onSurfaceVariant.copy(alpha = 0.78f),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

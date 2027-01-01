@@ -168,7 +168,7 @@ internal fun AgentMenuScope.UsageActions(controls: UsageControls) {
     Action(L.local.chatUi.context, Icons.Outlined.DataUsage, controls.context, tint,
         chip = ChipOrder.Context, onClick = controls.openContext)
     Action(L.claude.chatControls.promptCache, cacheIcon, controls.cache, cacheTint,
-        chip = ChipOrder.Extra, onClick = controls.openCache)
+        onClick = controls.openCache)
 }
 
 /** Avoid invalidating the composer on every streaming text delta. */

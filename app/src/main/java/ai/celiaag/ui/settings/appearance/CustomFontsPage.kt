@@ -2,6 +2,8 @@ package ai.celiaag.ui.settings.appearance
 
 import ai.celiaag.i18n.L
 import ai.celiaag.data.preferences.AuthPreferences
+import ai.celiaag.theme.AndroidCairo
+import ai.celiaag.theme.AndroidIbmPlex
 import ai.celiaag.theme.AppColors
 import ai.celiaag.theme.CustomFonts
 import ai.celiaag.theme.FontOption
@@ -207,6 +209,8 @@ private fun Families(target: FontTarget, busy: Boolean, choose: (FontTarget, Str
     val file = CustomFonts.savedFile(target)
     val options = buildList {
         if (!target.fixedWidth) {
+            add(FontOption.IBM_PLEX.name to "IBM Plex Sans Arabic")
+            add(FontOption.CAIRO.name to "Cairo")
             add(FontOption.DEFAULT.name to L.common.default)
             add(FontOption.SERIF.name to L.settings.fonts.serif)
         }
@@ -221,6 +225,8 @@ private fun Families(target: FontTarget, busy: Boolean, choose: (FontTarget, Str
             options.forEachIndexed { index, (key, name) ->
                 if (index > 0) SettingsRule()
                 val family = when (FontOption.valueOf(key)) {
+                    FontOption.IBM_PLEX -> AndroidIbmPlex
+                    FontOption.CAIRO -> AndroidCairo
                     FontOption.DEFAULT -> FontFamily.Default
                     FontOption.SERIF -> FontFamily.Serif
                     FontOption.MONO -> FontFamily.Monospace

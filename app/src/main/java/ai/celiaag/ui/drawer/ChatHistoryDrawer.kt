@@ -902,11 +902,30 @@ internal fun SessionMarker(
         Spacer(Modifier.width(6.dp))
         val size = 16.dp
         val mono = !details.colorIcons
-        when {
-            team != null -> TeamsEmblemIcon(size, if (mono) ink else ai.celiaag.ui.teams.TeamsAccent)
-            jarvis -> ai.celiaag.ui.jarvis.JarvisBotIcon(size, if (mono) ink else ai.celiaag.ui.jarvis.Cyan, jarvisTint(mono))
-            cloud -> Icon(Icons.Outlined.Cloud, null, Modifier.size(size), tint = if (mono) ink else MaterialTheme.colorScheme.primary)
-            agent != null -> AgentLogo(agent, Modifier.size(size), monochrome = mono)
+        val badgeTint = when {
+            mono -> null
+            team != null -> ai.celiaag.ui.teams.TeamsAccent
+            jarvis -> ai.celiaag.ui.jarvis.Cyan
+            cloud -> MaterialTheme.colorScheme.primary
+            agent != null -> agent.accent()
+            else -> null
+        }
+        val icon: @Composable () -> Unit = {
+            when {
+                team != null -> TeamsEmblemIcon(size, if (mono) ink else ai.celiaag.ui.teams.TeamsAccent)
+                jarvis -> ai.celiaag.ui.jarvis.JarvisBotIcon(size, if (mono) ink else ai.celiaag.ui.jarvis.Cyan, jarvisTint(mono))
+                cloud -> Icon(Icons.Outlined.Cloud, null, Modifier.size(size), tint = if (mono) ink else MaterialTheme.colorScheme.primary)
+                agent != null -> AgentLogo(agent, Modifier.size(size), monochrome = mono)
+            }
+        }
+        if (badgeTint != null) {
+            Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
+                    .background(badgeTint.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center
+            ) { icon() }
+        } else {
+            icon()
         }
     }
 }
@@ -939,7 +958,7 @@ private fun SessionSurface(
     )
     Row(
         Modifier.fillMaxWidth().padding(start = indent)
-            .heightIn(min = 46.dp).chatAnchor(anchor, 14.dp, active = menuOpen)
+            .heightIn(min = 42.dp).chatAnchor(anchor, 14.dp, active = menuOpen)
             .squircleSurface(color = background, cornerRadius = 14.dp)
             .semantics {
                 stateDescription = description
@@ -962,7 +981,7 @@ internal fun RowScope.SessionTitle(
     title: String, selected: Boolean, subtitle: String?, status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             title, style = ChatType.history, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface

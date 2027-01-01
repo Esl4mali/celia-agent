@@ -23,9 +23,29 @@ internal val AndroidChatMono by lazy {
     )
 }
 
+internal val AndroidIbmPlex by lazy {
+    FontFamily(
+        Font(R.font.ibm_plex_sans_arabic_regular, FontWeight.Normal),
+        Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Medium),
+        Font(R.font.ibm_plex_sans_arabic_semibold, FontWeight.SemiBold),
+        Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.Bold)
+    )
+}
+
+internal val AndroidCairo by lazy {
+    FontFamily(
+        Font(R.font.cairo_regular, FontWeight.Normal),
+        Font(R.font.cairo_medium, FontWeight.Medium),
+        Font(R.font.cairo_semibold, FontWeight.SemiBold),
+        Font(R.font.cairo_bold, FontWeight.Bold)
+    )
+}
+
 internal class SelectedFont(val option: FontOption, val face: Typeface) {
     val family = when (option) {
         FontOption.DEFAULT -> FontFamily.Default
+        FontOption.IBM_PLEX -> AndroidIbmPlex
+        FontOption.CAIRO -> AndroidCairo
         FontOption.MONO -> FontFamily.Monospace
         FontOption.SERIF -> FontFamily.Serif
         FontOption.JETBRAINS -> AndroidChatMono
@@ -36,6 +56,8 @@ internal class SelectedFont(val option: FontOption, val face: Typeface) {
 /** Font selection is independent of theme, density and zoom. Terminal files stay owned by Termux. */
 internal object CustomFonts {
     private val normal = SelectedFont(FontOption.DEFAULT, Typeface.DEFAULT)
+    private val ibmPlexDefault = SelectedFont(FontOption.IBM_PLEX, Typeface.DEFAULT)
+    private val cairoDefault = SelectedFont(FontOption.CAIRO, Typeface.DEFAULT)
     private val mono = SelectedFont(FontOption.MONO, Typeface.MONOSPACE)
     private val serif = SelectedFont(FontOption.SERIF, Typeface.SERIF)
     private val selected = FontTarget.entries.associateWith { mutableStateOf<SelectedFont?>(null) }
@@ -45,6 +67,8 @@ internal object CustomFonts {
     private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
     private var jetBrains: SelectedFont? = null
+    private var ibmPlex: SelectedFont? = null
+    private var cairo: SelectedFont? = null
     private var bound = false
 
     fun bindThemeFonts() {
@@ -64,7 +88,7 @@ internal object CustomFonts {
             FontTarget.TERMINAL -> if (ThemeTerminal.hasCustomFont)
                 SelectedFont(FontOption.FILE, ThemeTerminal.typeface) else mono
             FontTarget.EDITOR -> mono
-            else -> normal
+            else -> ibmPlexDefault
         }
     }
 
@@ -89,7 +113,13 @@ internal object CustomFonts {
     }
 
     private suspend fun resolve(target: FontTarget, option: FontOption): SelectedFont? = when (option) {
-        FontOption.DEFAULT -> null
+        FontOption.DEFAULT -> if (target.fixedWidth) null else normal
+        FontOption.IBM_PLEX -> if (target.fixedWidth) null else ibmPlex ?: withContext(Dispatchers.IO) {
+            runCatching { ResourcesCompat.getFont(app, R.font.ibm_plex_sans_arabic_regular) }.getOrNull()
+        }?.let { SelectedFont(option, it).also { font -> ibmPlex = font } } ?: ibmPlexDefault
+        FontOption.CAIRO -> if (target.fixedWidth) null else cairo ?: withContext(Dispatchers.IO) {
+            runCatching { ResourcesCompat.getFont(app, R.font.cairo_regular) }.getOrNull()
+        }?.let { SelectedFont(option, it).also { font -> cairo = font } } ?: cairoDefault
         FontOption.SERIF -> serif.takeUnless { target.fixedWidth }
         FontOption.MONO -> mono
         FontOption.JETBRAINS -> jetBrains ?: withContext(Dispatchers.IO) {
@@ -105,9 +135,10 @@ internal object CustomFonts {
     suspend fun select(target: FontTarget, option: FontOption): Boolean = locks.getValue(target).withLock {
         val font = resolve(target, option)
         if (font == null && option != FontOption.DEFAULT) return@withLock false
-        selected.getValue(target).value = font
+        val isBuiltInDefault = if (target.fixedWidth) option == FontOption.DEFAULT else option == FontOption.IBM_PLEX
+        selected.getValue(target).value = if (isBuiltInDefault) null else font
         prefs.edit().apply {
-            if (font == null) remove(target.key) else putString(target.key, option.name)
+            if (isBuiltInDefault) remove(target.key) else putString(target.key, option.name)
         }.apply()
         true
     }

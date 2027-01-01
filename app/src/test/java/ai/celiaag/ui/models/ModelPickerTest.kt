@@ -1,6 +1,7 @@
 package ai.celiaag.ui.models
 
 import ai.celiaag.domain.model.AiModel
+import ai.celiaag.domain.model.QuotaWindowUi
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,5 +90,27 @@ class ModelPickerTest {
 
         val dedup = AiModel(id = "m2", displayName = "Pro", contextLimit = 200_000, supportsThinking = true, supportsImages = true, description = "200k reasoning vision model", isDefault = true)
         assertEquals("200k reasoning vision model · Default", modelSpecsLine(dedup))
+    }
+
+    @Test fun modelCardDescriptionPrefersProviderDescriptionAndInfersFallback() {
+        val providerDesc = AiModel(
+            id = "claude-opus-4-6",
+            displayName = "Opus 4.6",
+            baseName = "Opus 4.6",
+            description = "Opus 4.6 · Most capable for complex work"
+        )
+        assertEquals("Most capable for complex work", modelCardDescription(providerDesc, arabic = false))
+
+        val genericGemini = AiModel(
+            id = "gemini-2.5-flash",
+            displayName = "Gemini 2.5 Flash",
+            baseName = "Gemini 2.5 Flash",
+            description = "Google Gemini via Antigravity"
+        )
+        assertTrue(modelCardDescription(genericGemini, arabic = false).contains("Fast", ignoreCase = true))
+        assertTrue(modelCardDescription(genericGemini, arabic = true).contains("سريع"))
+
+        assertEquals("5h 85%", formatCardQuotaBadge(QuotaWindowUi("5h", 0.854f, oneDecimal = true)))
+        assertEquals("7d 100%", formatCardQuotaBadge(QuotaWindowUi("7d", 1f)))
     }
 }

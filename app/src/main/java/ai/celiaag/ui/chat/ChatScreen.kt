@@ -3427,7 +3427,7 @@ fun ChatScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 20.dp, vertical = 2.dp)
+                                            .padding(horizontal = 14.dp, vertical = 2.dp)
                                     ) {
                                         CompositionLocalProvider(
                                             LocalFeedItem provides feedItem.key,
@@ -3493,14 +3493,15 @@ fun ChatScreen(
                                         if (!feedItem.expanded) workContext.onExpand()
                                         openStepGroups[feedItem.key] = !feedItem.expanded
                                     },
-                                    modifier = entrance.padding(horizontal = 20.dp)
+                                    modifier = entrance.padding(horizontal = 14.dp)
                                 )
                                 is ChatFeedItem.AssistantFooter -> {
+                                    val footerVisible = answerMotion == null || feedItem.message.id != answerMotion.id || answerMotion.ready
                                     AssistantMessageFooter(
                                         message = feedItem.message,
                                         showStats = showMessageStats,
                                         modelName = feedItem.message.modelId?.let { modelNameById[it] ?: it },
-                                        visible = answerMotion == null || feedItem.message.id != answerMotion.id || answerMotion.ready,
+                                        visible = footerVisible,
                                         isDevModeEnabled = isDevModeEnabled,
                                         canRetry = !isReadOnlyChat,
                                         onRetry = { targetMsg ->
@@ -3511,7 +3512,8 @@ fun ChatScreen(
                                             showRawPayloadDialog = payloadJson
                                         },
                                         onShowArtifacts = { showArtifactsDrawer = true },
-                                        artifactsCount = artifacts.size
+                                        artifactsCount = artifacts.size,
+                                        modifier = Modifier.answerFooterContainer(feedItem, previous, next, footerVisible)
                                     )
                                 }
                                 is ChatFeedItem.StreamingMessage -> {

@@ -66,14 +66,43 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.domain.model.ChatMessage
 import ai.celiaag.domain.model.MessageRole
 import ai.celiaag.theme.ClaudeTerracotta
 import ai.celiaag.theme.GeminiBlue
 import androidx.compose.material.icons.rounded.HeadsetMic
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.delay
 import java.util.Locale
 import ai.celiaag.i18n.L
+
+@Composable
+internal fun activeChatAgent(): AgentKind =
+    ai.celiaag.ui.chat.ChatViewModelHolder.peek()?.activeAgent?.collectAsState()?.value ?: AgentKind.AGY
+
+@Composable
+internal fun userQuestionBubbleFill(): Color {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    return lerp(colors.surfaceContainerHigh, colors.primaryContainer, if (dark) 0.58f else 0.72f)
+}
+
+@Composable
+internal fun userQuestionBubbleBorder(): Color {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    return colors.primary.copy(alpha = if (dark) 0.34f else 0.28f)
+}
+
+@Composable
+internal fun assistantAnswerCardFill(agent: AgentKind = activeChatAgent()): Color {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val tinted = lerp(colors.secondaryContainer, agent.accent(), 0.24f)
+    return lerp(colors.surfaceContainerLow, tinted, if (dark) 0.22f else 0.30f)
+}
 
 @Composable
 fun MessageBubble(
@@ -131,10 +160,10 @@ fun MessageBubble(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = if (inChat) 20.dp else 16.dp,
-                end = if (inChat) 20.dp else 16.dp,
-                top = if (isUser) 20.dp else 4.dp,
-                bottom = if (isUser || inChat) 6.dp else 10.dp
+                start = if (inChat) 14.dp else 12.dp,
+                end = if (inChat) 14.dp else 12.dp,
+                top = if (isUser) 10.dp else 3.dp,
+                bottom = if (isUser || inChat) 4.dp else 8.dp
             ),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
@@ -162,12 +191,14 @@ fun MessageBubble(
 
         // Message Content Bubble
         if (isUser) {
+            val bubbleShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
             Column(horizontalAlignment = Alignment.End) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp))
-                        .background(ai.celiaag.theme.AppColors.userBubble)
+                        .clip(bubbleShape)
+                        .background(userQuestionBubbleFill())
+                        .border(0.85.dp, userQuestionBubbleBorder(), bubbleShape)
                         // TalkBack: the actions under the bubble are also in its actions menu (no need to open the row).
                         // A heading: TalkBack's heading navigation jumps prompt to prompt in a long chat (the reply follows each)
                         .semantics {
@@ -186,7 +217,7 @@ fun MessageBubble(
                             }
                         }
                         .clickable(onClickLabel = if (showUserActions) L.components.a11y.hideMessageActions else L.components.a11y.showMessageActions) { showUserActions = !showUserActions }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     val userFeed = rememberFeedText(0L)
                     val userText: @Composable () -> Unit = {
@@ -287,8 +318,20 @@ fun MessageBubble(
             }
         } else {
             // Assistant response
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (message.content.isNotEmpty() || message.toolCalls.isNotEmpty()) {
+            val replyAgent = activeChatAgent()
+            val hasAnswerBody = message.content.isNotEmpty() || message.toolCalls.isNotEmpty()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (hasAnswerBody) Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(assistantAnswerCardFill(replyAgent))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                        else Modifier
+                    )
+            ) {
+                if (hasAnswerBody) {
                     val body: @Composable () -> Unit = {
                         MarkdownContent(
                             content = message.content,
@@ -321,13 +364,14 @@ fun MessageBubble(
                             val payloadToShow = message.rawContent ?: message.rawPayload
                             TokenUsageTelemetryPill(
                                 messageId = message.id, usage = usage, modelId = resolvedModel,
+                                agent = replyAgent,
                                 onViewPayload = if (!payloadToShow.isNullOrBlank() && onViewRawPayload != null) {
                                     { onViewRawPayload(payloadToShow) }
                                 } else null
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                         } else if (showStats && resolvedModel != null) {
-                            ModelNameBadge(resolvedModel)
+                            ModelNameBadge(resolvedModel, agent = replyAgent)
                             Spacer(modifier = Modifier.height(4.dp))
                         }
 
@@ -450,7 +494,7 @@ fun UserMessageBubble(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.End
     ) {
         val summary = message.contextSummary
@@ -474,7 +518,7 @@ fun UserMessageBubble(
             displayContent.isNotBlank() && !(message.attachments.any { it.isAudio } &&
                 displayContent.trim() in setOf("Voice note", "Voice message"))
         }
-        val bubble = RoundedCornerShape(22.dp, 22.dp, 4.dp, 22.dp)
+        val bubble = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)
         // Tap opens actions. Long press is exclusively owned by FeedSelectionLayer.
         val actions = Modifier
                 // TalkBack: the actions under the bubble are also in its actions menu (no need to open the row).
@@ -542,11 +586,15 @@ fun UserMessageBubble(
 
             if (hasText || message.viaVoice) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(bubble).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .then(if (editing) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, bubble) else Modifier)
+                    modifier = Modifier.fillMaxWidth().clip(bubble).background(userQuestionBubbleFill())
+                        .border(
+                            width = if (editing) 1.2.dp else 0.85.dp,
+                            color = if (editing) MaterialTheme.colorScheme.primary else userQuestionBubbleBorder(),
+                            shape = bubble
+                        )
                         .then(actions)
-                        .padding(horizontal = 16.dp, vertical = 10.5.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     // a request said in an Antigravity voice call (the bubble shows what was said, not the call's prompt)
                     if (message.viaVoice) {
@@ -831,12 +879,13 @@ fun AssistantMessageFooter(
             copied = false
         }
     }
+    val replyAgent = activeChatAgent()
     AnimatedVisibility(
         visible = visible && !message.isStreaming && message.content.isNotBlank(),
         enter = ActionEnter, exit = ActionExit, modifier = modifier
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 9.dp, end = 14.dp, bottom = 2.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 4.dp)
                 .horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically
         ) {
@@ -895,13 +944,14 @@ fun AssistantMessageFooter(
             if (showStats && usage != null) {
                 TokenUsageTelemetryPill(
                     messageId = message.id, usage = usage, modelId = resolvedModel,
+                    agent = replyAgent,
                     compact = true,
                     onViewPayload = if (!payloadToShow.isNullOrBlank() && onViewRawPayload != null) {
                         { onViewRawPayload(payloadToShow) }
                     } else null
                 )
             } else if (showStats && resolvedModel != null) {
-                ModelNameBadge(resolvedModel)
+                ModelNameBadge(resolvedModel, agent = replyAgent)
             }
         }
     }

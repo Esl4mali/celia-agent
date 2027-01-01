@@ -3,6 +3,7 @@
 package ai.celiaag.ui.components
 
 import ai.celiaag.data.preferences.ReplyCostSetting
+import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.domain.model.TokenUsage
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
@@ -101,6 +102,7 @@ internal fun TokenUsageTelemetryPill(
     messageId: String,
     usage: TokenUsage,
     modelId: String?,
+    agent: AgentKind? = null,
     onViewPayload: (() -> Unit)? = null,
     compact: Boolean = false
 ) {
@@ -114,11 +116,15 @@ internal fun TokenUsageTelemetryPill(
     val label = replyUsageLabel(usage, cost, model)
     val visual: @Composable () -> Unit = {
         Row(
-            Modifier.heightIn(min = 28.dp).padding(horizontal = 8.dp),
+            Modifier.heightIn(min = 26.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             if (model != null) {
-                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+                if (agent != null) {
+                    AgentLogo(agent, Modifier.size(13.dp), monochrome = false)
+                } else {
+                    Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+                }
                 Text(
                     shortModelName(model),
                     Modifier.widthIn(max = if (compact) 136.dp else 180.dp),
@@ -157,7 +163,7 @@ internal fun TokenUsageTelemetryPill(
 }
 
 @Composable
-internal fun ModelNameBadge(model: String) {
+internal fun ModelNameBadge(model: String, agent: AgentKind? = null) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.heightIn(min = 24.dp)
@@ -167,7 +173,11 @@ internal fun ModelNameBadge(model: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+        if (agent != null) {
+            AgentLogo(agent, Modifier.size(13.dp), monochrome = false)
+        } else {
+            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+        }
         Text(
             shortModelName(model),
             Modifier.widthIn(max = 180.dp),

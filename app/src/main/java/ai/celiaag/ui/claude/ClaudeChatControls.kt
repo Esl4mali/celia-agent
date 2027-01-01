@@ -15,6 +15,7 @@ import ai.celiaag.ui.models.ModelResults
 import ai.celiaag.ui.models.ModelUsage
 import ai.celiaag.ui.models.QuotaControls
 import ai.celiaag.ui.models.QuotaModel
+import ai.celiaag.ui.models.modelCardDescription
 import ai.celiaag.ui.models.modelCardGridItems
 import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.selectedModelRow
@@ -234,6 +235,7 @@ fun ClaudeModelPicker(
     val context = androidx.compose.ui.platform.LocalContext.current
     remember { ModelGroupPrefs.init(context) }
     val groupOverrides by ModelGroupPrefs.overrides(QuotaAgent.CLAUDE).collectAsState()
+    val pillPref by ModelGroupPrefs.pillWindow(QuotaAgent.CLAUDE).collectAsState()
     val search = rememberTextFieldState()
     val query = search.text.toString()
     // the provider chip last picked; null until one is picked (the Claude plan is shown then)
@@ -392,13 +394,21 @@ fun ClaudeModelPicker(
                         }
                     }
                 }
+                val groupQuota = (group ?: plan)?.pillWindow(pillPref)
                 modelCardGridItems(groupRows, keyPrefix = "plan_${group?.id ?: "default"}", itemKey = { it.first }) { (value, name, desc) ->
+                    val descModel = ai.celiaag.domain.model.AiModel(
+                        id = value,
+                        displayName = name,
+                        family = ai.celiaag.domain.model.ModelFamily.CLAUDE,
+                        description = desc
+                    )
                     ModelChoiceCard(
                         title = name,
-                        specs = desc.ifBlank { L.common.claude },
+                        specs = modelCardDescription(descModel),
                         selected = value == selected,
                         accent = accent,
-                        onClick = { pickClaudeModel(value) }
+                        onClick = { pickClaudeModel(value) },
+                        quota = groupQuota
                     )
                 }
             }

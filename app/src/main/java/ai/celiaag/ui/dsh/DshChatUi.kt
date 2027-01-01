@@ -12,8 +12,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardDescription
 import ai.celiaag.ui.models.modelCardGridItems
-import ai.celiaag.ui.models.modelSpecsLine
 import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.selectedModelRow
 import ai.celiaag.ui.models.NoModelMatches
@@ -516,7 +516,7 @@ fun DshModelPicker(backend: DshChatBackend, onDismiss: () -> Unit) {
                 modelCardGridItems(list, keyPrefix = "dsh_$provider", itemKey = { it.id }) { m ->
                     ModelChoiceCard(
                         title = m.displayName,
-                        specs = modelSpecsLine(m, extra = DshPreferences.modelOf(m.id).takeIf { it != m.displayName }),
+                        specs = modelCardDescription(m, extra = DshPreferences.modelOf(m.id).takeIf { it != m.displayName }),
                         selected = m.id == selected,
                         accent = DshAccent,
                         onClick = {

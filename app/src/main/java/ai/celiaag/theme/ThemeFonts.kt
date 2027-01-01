@@ -9,7 +9,7 @@ internal enum class FontTarget(val key: String, val fixedWidth: Boolean = false)
     APP("app"), CHAT("chat"), TERMINAL("terminal", true), EDITOR("editor", true)
 }
 
-internal enum class FontOption { DEFAULT, SERIF, MONO, JETBRAINS, FILE }
+internal enum class FontOption { DEFAULT, IBM_PLEX, CAIRO, SERIF, MONO, JETBRAINS, FILE }
 
 /**
  * Shared reactive font-family slots consumed by [EtaSurface] and [ChatType].

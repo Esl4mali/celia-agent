@@ -9,10 +9,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -179,6 +182,12 @@ internal fun rememberAnswerMotion(
     return motion
 }
 
+private fun answerCardMessageId(item: ChatFeedItem?): String? = when (item) {
+    is ChatFeedItem.AssistantBlock -> item.messageId
+    is ChatFeedItem.AssistantFooter -> item.message.id.takeIf { !item.message.isStreaming && item.message.content.isNotBlank() }
+    else -> null
+}
+
 @Composable
 internal fun Modifier.answerMargins(
     item: ChatFeedItem.AssistantBlock, previous: ChatFeedItem?, next: ChatFeedItem?
@@ -188,11 +197,52 @@ internal fun Modifier.answerMargins(
         is ChatFeedItem.StepGroup -> previous.steps.lastOrNull()?.block
         else -> null
     }
-    val top = when {
+    val isTop = answerCardMessageId(previous) != item.messageId
+    val isBottom = answerCardMessageId(next) != item.messageId
+    val innerTop = when {
+        isTop -> 9.dp
         previous is ChatFeedItem.StepGroup && item.block.isWork -> 0.dp
-        item.isFirst -> 4.dp
         else -> blockGap(before, item.block)
     }
-    return padding(start = 20.dp, end = 20.dp, top = top,
-        bottom = if (item.isLast && next !is ChatFeedItem.AssistantFooter) 6.dp else 0.dp)
+    val innerBottom = if (isBottom) 9.dp else 0.dp
+    val shape = RoundedCornerShape(
+        topStart = if (isTop) 16.dp else 0.dp,
+        topEnd = if (isTop) 16.dp else 0.dp,
+        bottomStart = if (isBottom) 16.dp else 0.dp,
+        bottomEnd = if (isBottom) 16.dp else 0.dp
+    )
+    return padding(
+        start = 14.dp,
+        end = 14.dp,
+        top = if (isTop) 4.dp else 0.dp,
+        bottom = if (isBottom) 6.dp else 0.dp
+    )
+        .clip(shape)
+        .background(assistantAnswerCardFill())
+        .padding(start = 12.dp, end = 12.dp, top = innerTop, bottom = innerBottom)
+}
+
+@Composable
+internal fun Modifier.answerFooterContainer(
+    item: ChatFeedItem.AssistantFooter, previous: ChatFeedItem?, next: ChatFeedItem?, visible: Boolean = true
+): Modifier {
+    if (!visible) return this
+    val id = answerCardMessageId(item) ?: return this
+    val isTop = answerCardMessageId(previous) != id
+    val isBottom = answerCardMessageId(next) != id
+    val shape = RoundedCornerShape(
+        topStart = if (isTop) 16.dp else 0.dp,
+        topEnd = if (isTop) 16.dp else 0.dp,
+        bottomStart = if (isBottom) 16.dp else 0.dp,
+        bottomEnd = if (isBottom) 16.dp else 0.dp
+    )
+    return padding(
+        start = 14.dp,
+        end = 14.dp,
+        top = if (isTop) 4.dp else 0.dp,
+        bottom = if (isBottom) 6.dp else 0.dp
+    )
+        .clip(shape)
+        .background(assistantAnswerCardFill())
+        .padding(horizontal = 4.dp, vertical = 2.dp)
 }

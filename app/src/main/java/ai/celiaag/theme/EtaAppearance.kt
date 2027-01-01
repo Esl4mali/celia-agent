@@ -43,8 +43,8 @@ internal data class EtaAppearance(
     val pureBlack: Boolean = false
 ) {
     companion object {
-        /** A new install starts with Celia's own color. */
-        val Celia = EtaAppearance(monet = true, accent = Accent.JASMINE)
+        /** A new install starts with Celia's own vibrant color. */
+        val Celia = EtaAppearance(monet = true, palette = Palette.VIBRANT, accent = Accent.JASMINE)
 
         fun restore(values: Map<String, *>, save: (EtaAppearance) -> Unit): EtaAppearance {
             val selection = if (values.keys.none { it.startsWith("eta_") || it.endsWith("_id") }) Celia else read(values)

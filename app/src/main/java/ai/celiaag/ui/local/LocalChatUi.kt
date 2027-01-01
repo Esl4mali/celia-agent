@@ -9,6 +9,7 @@ import ai.celiaag.ui.components.ContextReading
 import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardDescription
 import ai.celiaag.ui.models.modelCardGridItems
 import androidx.compose.foundation.lazy.items
 import ai.celiaag.ui.models.NoModelMatches
@@ -468,7 +469,7 @@ fun LocalModelPicker(backend: LocalChatBackend, onDismiss: () -> Unit) {
                 ).joinToString(" · ")
                 ModelChoiceCard(
                     title = m.displayName,
-                    specs = specs,
+                    specs = modelCardDescription(m, extra = specs),
                     selected = m.id == selected,
                     accent = LocalAccent,
                     onClick = {

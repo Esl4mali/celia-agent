@@ -8,8 +8,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.modelCardDescription
 import ai.celiaag.ui.models.modelCardGridItems
-import ai.celiaag.ui.models.modelSpecsLine
 import ai.celiaag.ui.models.selectedModelGridRow
 import ai.celiaag.ui.models.selectedModelRow
 import ai.celiaag.ui.models.NoModelMatches
@@ -414,13 +414,15 @@ fun CodexModelPicker(backend: CodexChatBackend, apiModelsOnly: Boolean, onDismis
             if (planHeader == 1) {
                 item { ai.celiaag.ui.models.QuotaGroupHeader(L.codex.providers.chatgpt, CodexAccent, ownShown.size, emptyList()) }
             }
+            val ownQuota = windows.firstOrNull()
             modelCardGridItems(ownShown, keyPrefix = "own", itemKey = { it.id }) { m ->
                 ModelChoiceCard(
                     title = m.displayName,
-                    specs = modelSpecsLine(m),
+                    specs = modelCardDescription(m),
                     selected = m.id == selected,
                     accent = CodexAccent,
-                    onClick = { onPickModel(m.id) }
+                    onClick = { onPickModel(m.id) },
+                    quota = ownQuota
                 )
             }
             custom.forEach { (_, list) ->
@@ -436,7 +438,7 @@ fun CodexModelPicker(backend: CodexChatBackend, apiModelsOnly: Boolean, onDismis
                 modelCardGridItems(list, keyPrefix = "custom_$providerId", itemKey = { it.id }) { m ->
                     ModelChoiceCard(
                         title = m.displayName,
-                        specs = modelSpecsLine(m),
+                        specs = modelCardDescription(m),
                         selected = m.id == selected,
                         accent = CodexAccent,
                         onClick = { onPickModel(m.id) }

@@ -1,5 +1,22 @@
 package ai.celiaag.ui.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +32,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.scale
+import ai.celiaag.ui.foundation.LocalReducedMotion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -127,7 +146,14 @@ fun StepGroupPill(group: ChatFeedItem.StepGroup, onToggle: (() -> Unit)?, modifi
             }
             WorkChevron(group.expanded)
         }
-        if (liveItems.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = liveItems.isNotEmpty(),
+            enter = fadeIn(tween(180)) + expandVertically(
+                spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow),
+                expandFrom = Alignment.Top
+            ),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(160), shrinkTowards = Alignment.Top)
+        ) {
             LiveStepChecklist(items = liveItems, accent = accent, danger = danger)
         }
     }
@@ -143,11 +169,30 @@ private fun LiveStepChecklist(items: List<LiveStepItem>, accent: Color, danger: 
     val onSurface = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val success = Color(0xFF22C55E)
+    val reducedMotion = LocalReducedMotion.current
+    val pulseScale = if (!reducedMotion && items.any { it.state == LiveStepState.ACTIVE }) {
+        rememberInfiniteTransition(label = "Step pulse").animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+            label = "Step dot scale"
+        ).value
+    } else 1f
+    val pulseAlpha = if (!reducedMotion && items.any { it.state == LiveStepState.ACTIVE }) {
+        rememberInfiniteTransition(label = "Step halo").animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0.08f,
+            animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+            label = "Step halo alpha"
+        ).value
+    } else 0f
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 22.dp, top = 2.dp, bottom = 4.dp, end = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(start = 20.dp, top = 2.dp, bottom = 3.dp, end = 6.dp)
+            .animateContentSize(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items.forEach { item ->
             Row(
@@ -155,48 +200,80 @@ private fun LiveStepChecklist(items: List<LiveStepItem>, accent: Color, danger: 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(13.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     when (item.state) {
                         LiveStepState.DONE -> Icon(
                             Icons.Default.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint = success.copy(alpha = 0.85f)
+                            modifier = Modifier.size(11.dp),
+                            tint = success.copy(alpha = 0.82f)
                         )
-                        LiveStepState.ACTIVE -> Box(
-                            modifier = Modifier.size(6.dp).clip(CircleShape).background(accent)
-                        )
+                        LiveStepState.ACTIVE -> {
+                            if (pulseAlpha > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .scale(pulseScale)
+                                        .clip(CircleShape)
+                                        .background(accent.copy(alpha = pulseAlpha))
+                                )
+                            }
+                            Box(
+                                modifier = Modifier.size(5.5.dp).clip(CircleShape).background(accent)
+                            )
+                        }
                         LiveStepState.PENDING -> Box(
                             modifier = Modifier
-                                .size(6.dp)
-                                .border(1.2.dp, muted.copy(alpha = 0.55f), CircleShape)
+                                .size(5.dp)
+                                .border(1.dp, muted.copy(alpha = 0.48f), CircleShape)
                         )
                         LiveStepState.FAILED -> Icon(
                             Icons.Default.Close,
                             contentDescription = null,
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(11.dp),
                             tint = danger
                         )
                     }
                 }
                 Spacer(Modifier.width(6.dp))
                 val color = when (item.state) {
-                    LiveStepState.ACTIVE -> onSurface
+                    LiveStepState.ACTIVE -> onSurface.copy(alpha = 0.94f)
                     LiveStepState.FAILED -> danger
-                    LiveStepState.DONE -> muted.copy(alpha = 0.78f)
-                    LiveStepState.PENDING -> muted.copy(alpha = 0.62f)
+                    LiveStepState.DONE -> muted.copy(alpha = 0.72f)
+                    LiveStepState.PENDING -> muted.copy(alpha = 0.56f)
                 }
-                Text(
-                    text = item.text,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = if (item.state == LiveStepState.ACTIVE) FontWeight.Medium else FontWeight.Normal,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (item.state == LiveStepState.ACTIVE && !reducedMotion) {
+                    AnimatedContent(
+                        targetState = item.text,
+                        transitionSpec = {
+                            (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(160))) togetherWith
+                                (slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(120)))
+                        },
+                        label = "Active step text"
+                    ) { label ->
+                        Text(
+                            text = label,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = color,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    Text(
+                        text = item.text,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -256,7 +333,7 @@ internal fun summarizeSteps(steps: List<ChatFeedItem.AssistantBlock>): StepSumma
     return StepSummary(tools, thoughts, running, thinking, failed, nonZero, steps.lastOrNull()?.let { stepLabel(it) }.orEmpty())
 }
 
-private const val MAX_LIVE_ITEMS = 5
+private const val MAX_LIVE_ITEMS = 3
 private val CHECKBOX_LINE = Regex("""^[-*+]\s*\[(x|X|\s)]\s+(.+)$""")
 
 /**
@@ -287,7 +364,7 @@ private fun extractChecklist(steps: List<ChatFeedItem.AssistantBlock>): List<Liv
         for (raw in text.lineSequence()) {
             val m = CHECKBOX_LINE.matchEntire(raw.trim()) ?: continue
             val done = m.groupValues[1].equals("x", ignoreCase = true)
-            val label = cleanShortText(m.groupValues[2], 64)
+            val label = cleanShortText(m.groupValues[2], 48)
             if (label.isNotEmpty()) {
                 parsed += LiveStepItem(label, if (done) LiveStepState.DONE else LiveStepState.PENDING)
             }
@@ -312,7 +389,7 @@ private fun sliceChecklist(items: List<LiveStepItem>, limit: Int): List<LiveStep
 
 private fun toCompactLiveItem(step: ChatFeedItem.AssistantBlock): LiveStepItem? = when (val block = step.block) {
     is MarkdownBlock.AgentThought -> {
-        val text = firstLine(block.thought)?.let { cleanShortText(it, 60) }
+        val text = firstLine(block.thought)?.let { cleanShortText(it, 46) }
         if (block.isStreaming) LiveStepItem(text ?: L.chat.stepGroupPill.thinking, LiveStepState.ACTIVE)
         else text?.let { LiveStepItem(it, LiveStepState.DONE) }
     }

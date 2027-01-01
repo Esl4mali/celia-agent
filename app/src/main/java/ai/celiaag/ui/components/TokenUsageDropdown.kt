@@ -116,26 +116,34 @@ internal fun TokenUsageTelemetryPill(
     val label = replyUsageLabel(usage, cost, model)
     val visual: @Composable () -> Unit = {
         Row(
-            Modifier.heightIn(min = 26.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
+            Modifier.heightIn(min = 24.dp).padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (model != null) {
-                if (agent != null) {
-                    AgentLogo(agent, Modifier.size(13.dp), monochrome = false)
-                } else {
-                    Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (agent != null) {
+                        AgentLogo(agent, Modifier.size(11.5.dp), monochrome = false)
+                    } else {
+                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(11.dp), tint = modelAccentColor(model))
+                    }
+                    Text(
+                        shortModelName(model),
+                        Modifier.widthIn(max = if (compact) 136.dp else 180.dp),
+                        style = metricStyle.copy(fontWeight = FontWeight.Medium),
+                        color = colors.onSurface.copy(alpha = .84f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text(
-                    shortModelName(model),
-                    Modifier.widthIn(max = if (compact) 136.dp else 180.dp),
-                    style = metricStyle.copy(fontWeight = FontWeight.Medium),
-                    color = colors.onSurface.copy(alpha = .82f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text("·", style = metricStyle, color = colors.onSurfaceVariant.copy(alpha = .6f))
+                Text("·", style = metricStyle, color = colors.onSurfaceVariant.copy(alpha = .5f))
             }
             ReplyUsageMetrics(usage, cost, compact)
-            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+            Icon(
+                Icons.Outlined.KeyboardArrowDown, null, Modifier.size(12.dp),
+                tint = colors.onSurfaceVariant.copy(alpha = .7f)
+            )
         }
     }
     Box {
@@ -174,9 +182,9 @@ internal fun ModelNameBadge(model: String, agent: AgentKind? = null) {
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (agent != null) {
-            AgentLogo(agent, Modifier.size(13.dp), monochrome = false)
+            AgentLogo(agent, Modifier.size(11.5.dp), monochrome = false)
         } else {
-            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(12.dp), tint = modelAccentColor(model))
+            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(11.dp), tint = modelAccentColor(model))
         }
         Text(
             shortModelName(model),
@@ -218,7 +226,7 @@ internal fun UsageMetric(
 ) {
     val textInk = MaterialTheme.colorScheme.onSurface.copy(alpha = .78f)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Icon(icon, null, Modifier.size(14.dp), tint = iconTint)
+        Icon(icon, null, Modifier.size(11.dp), tint = iconTint.copy(alpha = .85f))
         Text(value, style = metricStyle, color = textInk, maxLines = 1)
     }
 }

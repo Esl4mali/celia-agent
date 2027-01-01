@@ -89,21 +89,27 @@ internal fun ComposerActions(
         val dictate = onDictate.takeIf { layout.dictate }
         val stacked = narrow && maxHeight >= 132.dp
         val model: @Composable (Modifier) -> Unit = { space ->
-            Surface(
-                onClick = {
-                    feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
-                    onModel()
-                },
-                modifier = space.heightIn(min = 48.dp)
-                    .then(if (choices == null) Modifier else Modifier.chatAnchor(choices.model, 14.dp)),
-                shape = RoundedCornerShape(14.dp), color = Color.Transparent
+            Box(
+                modifier = space.heightIn(min = 44.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
-                ComposerModelLabel(name, quota, familyColor, agent)
+                Surface(
+                    onClick = {
+                        feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
+                        onModel()
+                    },
+                    modifier = Modifier.heightIn(min = 32.dp)
+                        .then(if (choices == null) Modifier else Modifier.chatAnchor(choices.model, 14.dp)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.onSurface.copy(alpha = .05f)
+                ) {
+                    ComposerModelLabel(name, quota, familyColor, agent)
+                }
             }
         }
         Column {
             if (stacked) model(Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Tiny floating windows can scroll secondary tools without moving Stop or Send.
                 Row(
                     Modifier.weight(1f).then(if (narrow) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
@@ -118,8 +124,8 @@ internal fun ComposerActions(
                         val anchor = rememberChatAnchor()
                         var open by remember(anchor) { mutableStateOf(false) }
                         IconButton({ open = true }, Modifier.size(button).chatAnchor(anchor, button / 2)) {
-                            Icon(Icons.Default.MoreHoriz, "$callLabel, $dictateLabel", Modifier.size(24.dp).chatAnchorContent(anchor),
-                                tint = if (callActive) AppColors.success else AppColors.accentTeal)
+                            Icon(Icons.Default.MoreHoriz, "$callLabel, $dictateLabel", Modifier.size(20.dp).chatAnchorContent(anchor),
+                                tint = if (callActive) AppColors.success else colors.onSurfaceVariant)
                         }
                         ChatDropdownMenu(anchor, open, { open = false }, visual = { Icon(Icons.Default.MoreHoriz, null) }) {
                             ChatMenuRow(callLabel, Icons.Rounded.HeadsetMic, active = callActive) { open = false; call() }
@@ -133,13 +139,13 @@ internal fun ComposerActions(
                                 ).value
                             } else 1f
                             IconButton(call, Modifier.size(button).semantics { if (callActive) stateDescription = L.common.active }) {
-                                Icon(Icons.Rounded.HeadsetMic, callLabel, Modifier.size(24.dp),
-                                    tint = if (callActive) AppColors.success.copy(alpha = callAlpha) else AppColors.accentTeal)
+                                Icon(Icons.Rounded.HeadsetMic, callLabel, Modifier.size(20.dp),
+                                    tint = if (callActive) AppColors.success.copy(alpha = callAlpha) else colors.onSurfaceVariant)
                             }
                         }
                         if (dictate != null) {
                             IconButton(dictate, Modifier.size(button)) {
-                                Icon(Icons.Rounded.GraphicEq, dictateLabel, Modifier.size(24.dp), tint = AppColors.accentAlt)
+                                Icon(Icons.Rounded.GraphicEq, dictateLabel, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
                             }
                         }
                     }
@@ -255,7 +261,7 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
     val pct = quota?.pillText
     val density = androidx.compose.ui.platform.LocalDensity.current
     BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(horizontal = 3.dp).chatAnchorContent(LocalComposerChoices.current?.model),
+        Modifier.padding(horizontal = 8.dp, vertical = 4.dp).chatAnchorContent(LocalComposerChoices.current?.model),
         contentAlignment = Alignment.CenterStart
     ) {
         val stacked = left != null && pct != null && maxWidth < with(density) { 154.sp.toDp() }
@@ -284,9 +290,9 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
                     ).value
                 } else 1f
                 if (agent != null) {
-                    AgentLogo(agent, Modifier.size(16.dp).alpha(sparkAlpha), monochrome = false)
+                    AgentLogo(agent, Modifier.size(14.dp).alpha(sparkAlpha), monochrome = false)
                 } else {
-                    Icon(Icons.Outlined.AutoAwesome, null, tint = familyColor.copy(alpha = familyColor.alpha * sparkAlpha), modifier = Modifier.size(15.dp))
+                    Icon(Icons.Outlined.AutoAwesome, null, tint = familyColor.copy(alpha = familyColor.alpha * sparkAlpha), modifier = Modifier.size(13.5.dp))
                 }
                 Spacer(Modifier.width(5.dp))
             }
@@ -294,8 +300,8 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
                 Text(
                     name, modifier = Modifier.clearAndSetSemantics {
                         contentDescription = "$name, ${L.components.chatInputBar.switchModel}"
-                    }, style = ChatType.effort, fontWeight = FontWeight.SemiBold,
-                    color = readableTint(familyColor, MaterialTheme.colorScheme.surface), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    }, style = ChatType.effort, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .92f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (stacked) QuotaLabel()
             }
@@ -304,8 +310,8 @@ internal fun ComposerModelLabel(name: String, quota: ModelQuota?, familyColor: C
                 QuotaLabel()
             }
             if (showChevron) {
-                Spacer(Modifier.width(3.dp))
-                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(2.dp))
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f))
             }
         }
     }

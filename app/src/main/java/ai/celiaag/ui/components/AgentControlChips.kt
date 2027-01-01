@@ -145,16 +145,16 @@ internal fun AgentControlChip(
         contentAlignment = Alignment.Center
     ) {
         Row(
-            Modifier.heightIn(min = 28.dp).background(fill, CircleShape).border(1.dp, edge, CircleShape)
-                .padding(horizontal = 9.dp, vertical = 5.dp),
+            Modifier.heightIn(min = 26.dp).background(fill, CircleShape).border(.75.dp, edge, CircleShape)
+                .padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (isContext) {
-                ContextRingIcon(used, size = 14.dp, strokeWidth = 2.dp, live = LocalComposerStreaming.current)
+                ContextRingIcon(used, size = 13.dp, strokeWidth = 1.8.dp, live = LocalComposerStreaming.current)
             } else {
-                Icon(icon, null, Modifier.size(14.dp), tint = iconTint)
+                Icon(icon, null, Modifier.size(13.dp), tint = iconTint)
             }
-            Text(text, color = ink, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(text, color = ink, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -225,15 +225,19 @@ internal fun ComposerPreview() {
                 val slot = if (maxWidth < 196.dp) 32.dp else 40.dp
                 val showSliders = maxWidth >= 128.dp
                 val wide = maxWidth >= 248.dp
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), null, Modifier.size(slot).padding((slot - 24.dp) / 2),
-                        tint = AppColors.info)
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), null, Modifier.size(slot).padding((slot - 20.dp) / 2),
+                        tint = colors.onSurfaceVariant)
                     if (showSliders) Box(Modifier.size(slot), contentAlignment = Alignment.Center) {
                         Sliders(ControlsButtonState(agent, null, null))
                     }
-                    Box(Modifier.weight(1f)) { ComposerModelLabel(L.settings.personal.sampleModel, null, agent.accent(), agent) }
-                    if (wide) Icon(Icons.Rounded.GraphicEq, null, Modifier.size(40.dp).padding(8.dp),
-                        tint = AppColors.accentAlt)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.background(colors.onSurface.copy(alpha = .05f), RoundedCornerShape(12.dp))) {
+                            ComposerModelLabel(L.settings.personal.sampleModel, null, agent.accent(), agent)
+                        }
+                    }
+                    if (wide) Icon(Icons.Rounded.GraphicEq, null, Modifier.size(40.dp).padding(10.dp),
+                        tint = colors.onSurfaceVariant)
                     Box(Modifier.size(32.dp).background(colors.onSurface.copy(alpha = .09f), CircleShape),
                         contentAlignment = Alignment.Center) {
                         Icon(rememberSymbolPainter(MiuixIcons.Symbol.Send), null, Modifier.size(17.dp),

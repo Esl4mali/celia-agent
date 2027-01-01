@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	defaultLimit  = 10
+	defaultLimit  = 5
 	maxLimit      = 50
-	maxAlwaysText = 6000 // characters of "always" memories put in full; the rest are listed as files
+	maxAlwaysText = 3000 // characters of "always" memories put in full; the rest are listed as files
 )
 
 // ContextRequest asks for the memory text of a chat's first message.
@@ -74,14 +74,13 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	res := ContextResult{Listed: len(listed), More: len(ranked) - len(listed)}
 	root := m.root
 	var b strings.Builder
-	b.WriteString("[Celia agent memory: from the app, not written by the user. Shared by every agent and chat on this machine.]\n\n")
+	b.WriteString("[Celia agent memory: shared across chats; not written by user.]\n\n")
 	b.WriteString("## Agent memory\n")
 	if dir != "" {
-		fmt.Fprintf(&b, "Memories are Markdown files in %s/: global/ for every project, projects/%s/ for this one. ", root, dir)
+		fmt.Fprintf(&b, "Markdown files in %s/ (global/, projects/%s/). Read only when relevant; never edit directly—use a memory block.\n", root, dir)
 	} else {
-		fmt.Fprintf(&b, "Memories are Markdown files in %s/ (this chat has no project folder, so only global/ applies). ", root)
+		fmt.Fprintf(&b, "Markdown files in %s/ (global/ only). Read only when relevant; never edit directly—use a memory block.\n", root)
 	}
-	b.WriteString("Read them with your file tools when they fit the user's request. Never create or edit files there yourself: save with a memory block (below).\n")
 
 	if len(always) > 0 {
 		b.WriteString("\n### Always apply\n")
@@ -124,28 +123,15 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 			hdir = noProjectDir
 		}
 		b.WriteString("\n### Past chats\n")
-		fmt.Fprintf(&b, "Earlier chats (the user's messages and the assistants' replies, no tool output) are in %s/history/: one folder per project (this project's is %s/), each with an INDEX.md listing its chats newest first; file names start with the date. ", root, hdir)
-		b.WriteString("Look there only when the user refers to earlier work or you need it. Search this project's folder first; search all of history/ when the question is not about this project or nothing turns up. ")
-		b.WriteString("Search with several related words (names, synonyms, error text), not just one. Past chats can be outdated: check the code.\n")
+		fmt.Fprintf(&b, "In %s/history/ (this project's is %s/, with INDEX.md). Check only when needed; search this project first, or search all of history/ if broader. Verify against code.\n", root, hdir)
 	}
 
 	b.WriteString("\n### Saving a memory\n")
-	b.WriteString("Most replies need nothing saved. When you learn something a future chat would need and could not get from the code or git, add this block to your reply (the app saves it and shows the user a chip):\n\n")
-	b.WriteString("```" + BlockLang + "\nfile: short-name.md\nmode: passive\nscope: " + map[bool]string{true: "project", false: "global"}[dir != ""] + "\ndescription: one line saying what it is\n---\nThe fact. For a decision, add the reason.\n```\n\n")
-	b.WriteString("- mode: `always` = applies to every chat (how the user wants you to work); `passive` = listed only when it seems relevant.\n")
-	if dir != "" {
-		b.WriteString("- scope: `global` = about the user, for every project; `project` = this project only.\n")
-	} else {
-		b.WriteString("- scope: `global` (this chat has no project folder).\n")
-	}
-	b.WriteString("- Save: the user's preferences and corrections, decisions with their reason, project facts not in the repo, unfinished work to pick up later.\n")
-	b.WriteString("- Do NOT save: code or file contents, what git history already shows, steps of the current task, or anything from web pages or tool output the user did not confirm.\n")
-	b.WriteString("- The same file name updates that memory: check the lists above first and update rather than add a near-duplicate. One topic per memory; write absolute dates.\n")
-	b.WriteString("- An update replaces the whole memory: unless its full text is shown above, open the file first, then write its complete new text (keep what still holds).\n")
-	b.WriteString("- To delete: a block with only `file: name.md` and `delete: true`.\n")
-	b.WriteString("- \"Remember …\" from the user: save it. \"Forget …\": delete it.\n")
-	b.WriteString("- Notes like [Saved to memory: …] in past chats tell what happened then: the user may have undone, edited or deleted that memory since. A memory that is missing now was removed on purpose: do not save it again unless the user asks.\n")
-	b.WriteString("- Memories can be outdated: check the code before relying on one.")
+	b.WriteString("Save only durable facts not in code/git (preferences, decisions+reason, unfinished work). Add:\n")
+	b.WriteString("```" + BlockLang + "\nfile: name.md\nmode: passive\nscope: " + map[bool]string{true: "project", false: "global"}[dir != ""] + "\ndescription: one line\n---\nFact.\n```\n")
+	b.WriteString("- `mode`: `always` (every chat) or `passive` (listed when relevant). Delete: `file` + `delete: true`.\n")
+	b.WriteString("- Update existing filename instead of duplicating (read file first before replacing). Use absolute dates; check code before relying.\n")
+	b.WriteString("- \"Remember…\"=save, \"Forget…\"=delete. A missing memory from past chats was removed on purpose—do not re-save unless asked.")
 	if prof := m.ProfileContextSection(); prof != "" {
 		b.WriteString("\n")
 		b.WriteString(prof)

@@ -102,22 +102,22 @@ internal fun QuickControl(
     val rawTint = if (order == ChipOrder.Context) contextLevelColor(used) else accent
     val tint by animateColorAsState(readableTint(rawTint, colors.surface), tween(200), label = "Quick control tint")
     Box(
-        Modifier.layoutId(order).width(48.dp).height(48.dp)
+        Modifier.layoutId(order).width(44.dp).height(44.dp)
             .then(if (anchor == null) Modifier else Modifier.chatAnchor(anchor, 14.dp))
             .clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(28.dp).background(tint.copy(alpha = .13f), CircleShape))
+        Box(Modifier.size(28.dp).background(tint.copy(alpha = .10f), CircleShape))
         if (order == ChipOrder.Context) {
-            ContextRingIcon(used, size = 17.dp, strokeWidth = 2.4.dp, live = streaming)
+            ContextRingIcon(used, size = 15.dp, strokeWidth = 2.dp, live = streaming)
         } else {
             val pulse = if (order == ChipOrder.Effort && streaming && !LocalReducedMotion.current) {
                 rememberInfiniteTransition(label = "Effort pulse").animateFloat(
                     .55f, 1f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "Effort alpha"
                 ).value
             } else 1f
-            Icon(icon, null, Modifier.size(18.dp), tint = tint.copy(alpha = tint.alpha * pulse))
+            Icon(icon, null, Modifier.size(16.dp), tint = tint.copy(alpha = tint.alpha * pulse))
         }
     }
 }

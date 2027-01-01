@@ -48,11 +48,11 @@ internal fun ComposerDetailMenu(
     val trigger = anchor ?: if (button != null) choices.controls else choices.model
     ChatDropdownMenu(
         anchor = trigger, expanded = expanded, onDismissRequest = onDismiss,
-        kind = kind, maxWidth = if (kind.fixedViewport) 480.dp else 388.dp, maxHeight = maxHeight,
+        kind = kind, maxWidth = if (kind.fixedViewport) 480.dp else 328.dp, maxHeight = maxHeight,
         horizontalAlignment = Alignment.CenterHorizontally,
         visual = {
             if (anchor == null && button != null) Sliders(button)
-            else Icon(icon, null, Modifier.size(20.dp))
+            else Icon(icon, null, Modifier.size(18.dp))
         }
     ) {
         // One measured column also lets long token breakdowns scroll to their last row.
@@ -61,8 +61,8 @@ internal fun ComposerDetailMenu(
             PickerHeading(heading, icon, onDismiss, onRefresh)
             ChatMenuDivider()
             if (kind.fixedViewport) content()
-            else Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+            else Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
         }
     }
 }
@@ -76,15 +76,15 @@ internal fun PickerHeading(
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp).heightIn(min = 44.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp).heightIn(min = 38.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, Modifier.size(19.dp), tint = colors.primary)
-        Text(title, Modifier.weight(1f).padding(horizontal = 10.dp).semantics { heading() },
-            style = ChatType.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurface)
-        if (onRefresh != null) RefreshIconButton(iconSize = 20.dp, tint = colors.onSurfaceVariant, onClick = onRefresh)
-        IconButton(onClick = onDismiss) {
-            Icon(Icons.Outlined.Close, L.common.close, Modifier.size(19.dp), tint = colors.onSurfaceVariant)
+        Icon(icon, null, Modifier.size(16.dp), tint = colors.primary)
+        Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
+            style = ChatType.title.copy(fontSize = 13.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurface)
+        if (onRefresh != null) RefreshIconButton(iconSize = 18.dp, tint = colors.onSurfaceVariant, onClick = onRefresh)
+        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Outlined.Close, L.common.close, Modifier.size(17.dp), tint = colors.onSurfaceVariant)
         }
     }
 }

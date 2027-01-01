@@ -62,7 +62,7 @@ internal fun ComposerPanel(
         val inner = 24.dp - side
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = expanded)
-                .padding(start = inner, end = inner, top = 8.dp, bottom = if (tabs) 0.dp else 8.dp),
+                .padding(start = inner, end = inner, top = 10.dp, bottom = if (tabs) 2.dp else 8.dp),
             content = content
         )
         EmbeddedTabs(AppViewMode.CHAT)

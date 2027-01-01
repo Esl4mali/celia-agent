@@ -35,8 +35,8 @@ internal fun ProvideComposerChoices(agent: AgentKind, content: @Composable () ->
 @Composable
 internal fun AttachButton(size: androidx.compose.ui.unit.Dp, openSheet: () -> Unit) {
     androidx.compose.material3.IconButton(onClick = openSheet, modifier = Modifier.size(size)) {
-        Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), L.components.chatInputBar.addAttachments, Modifier.size(24.dp),
-            tint = ai.celiaag.theme.AppColors.info)
+        Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), L.components.chatInputBar.addAttachments, Modifier.size(20.dp),
+            tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -138,42 +138,33 @@ object GlobalContext {
         append("$h Where you run\n")
         when (runPlace) {
             RunPlace.CELIA -> {
-                append("- Android, in the Celia app's built-in Linux environment (Termux packages), as the app's own user. There is no sudo; /tmp, /usr and /etc are not usable.\n")
-                append("- Temporary files: use \$TMPDIR ($filesDir/usr/tmp), never /tmp. Install packages with `pkg install <name>`.\n")
-                append("- Home is \$HOME ($filesDir/home); phone storage is /sdcard.\n")
-                append("- Root & phone access: the phone may be rooted (`su -c '…'`), connected to adb (`adb shell …`) or have Shizuku (`rish -c '…'`). Never use any of them on your own; only when the user asks you to.\n\n")
+                append("- Android Termux env (no sudo; /tmp, /usr, /etc unusable). Use \$TMPDIR ($filesDir/usr/tmp), `pkg install <name>`. Home: \$HOME ($filesDir/home); storage: /sdcard.\n")
+                append("- Never use root (`su`), `adb`, or Shizuku (`rish`) unless asked.\n\n")
             }
             RunPlace.CHROOT -> {
                 val inst = ai.celiaag.data.local.chroot.ChrootManager.activeInstallNow()
                 val user = inst?.user ?: "ubuntu"
-                append("- An Android phone, inside a rooted Ubuntu chroot (${inst?.os?.takeIf { it.isNotBlank() } ?: "Ubuntu"}): a normal glibc Ubuntu where apt, /tmp, /usr and /etc work. It shares Android's kernel and has no systemd (`systemctl` does not work): start services yourself.\n")
-                append("- You run as user `$user` (home /home/$user). `sudo` (often without a password) gives root of the WHOLE PHONE, not only of Ubuntu.\n")
-                append("- Root: never use `sudo`, `su` or root on your own; only when the user asks you to. A task needs a package? Ask the user before running `sudo apt install <name>`.\n")
-                append("- Phone storage is /sdcard and USB drives are under /storage, when the user shared them into the chroot. Folders shared into the chroot are the phone's real folders: what you delete there is deleted on the phone.\n")
-                append("- Android's own tools (`termux-*`, `am`, `pm`) are not available here. The phone may be reachable through adb (`adb shell …`), Shizuku (`rish -c '…'`) or its root (`android-su -c '…'`): use them only when the user asks you to.\n\n")
+                append("- Android rooted Ubuntu chroot (${inst?.os?.takeIf { it.isNotBlank() } ?: "Ubuntu"}): glibc Ubuntu (apt, /tmp, /usr, /etc work; no systemd). User: `$user` (/home/$user). Storage: /sdcard, /storage (real phone files).\n")
+                append("- Never use `sudo`/`su`/`adb`/`rish`/`android-su` without asking; ask before `sudo apt install`.\n\n")
             }
             RunPlace.SERVER -> {
-                append("- On the user's own server (not the phone): the user reads and answers in the Celia app on their phone. Paths are paths on the server.\n")
+                append("- On the user's server (user chats from phone). Paths are server paths.\n")
                 append(ROOT_RULE)
                 append("\n")
             }
             RunPlace.PC -> {
                 val pc = AuthPreferences.pcOverride?.pcName?.takeIf { it.isNotBlank() }
-                append("- On the user's computer${pc?.let { " ($it)" } ?: ""}, through Celia for VS Code: right now the user reads and answers on their phone (Celia's Connect to PC). Paths are paths on that computer.\n")
+                append("- On the user's PC${pc?.let { " ($it)" } ?: ""} via Celia for VS Code (user chats from phone). Paths are PC paths.\n")
                 append(ROOT_RULE)
                 append("\n")
             }
         }
-        append("$h Showing things in this chat (use absolute paths and put each item on its own line)\n")
-        append("- Image: `![caption](/abs/path/pic.png)` · Video: `![caption](/abs/path/clip.mp4)` (plays in the chat)\n")
-        append("- Wrap an image or video path with spaces or parentheses in angle brackets, as in `![caption](</abs/My Project/pic (1).png>)`.\n")
-        append("- A file link like `[name](/abs/path/file.ext)` opens when tapped. Use `%20` for spaces in file links.\n")
-        append("- Live web page / mini app: a ```html_app block runs in the chat (one HTML document). Several files: name each block (```html_app:index.html, ```css:style.css, ```js:js/app.js …); relative links, ES module imports and fetch of those files work. A site on disk: put only the absolute path of its .html file in the block. alert(), confirm(), prompt() and new tabs don't work: show messages inside the page.\n")
-        append("Show images, videos and documents you create this way instead of only naming the path.\n\n")
-        append("$h Asking the user\n")
-        append("Request vague or ambiguous? Don't guess: ask with your question tool (e.g. AskUserQuestion), all at once, with a few options.\n\n")
-        append("$h Node projects\n")
-        append("New projects: use pnpm (faster, less disk) unless the user says otherwise. Existing npm projects (package-lock.json) stay on npm.")
+        append("$h Showing things in chat (absolute paths, own line)\n")
+        append("- Media: `![caption](/abs/path/pic.png)` or `.mp4` (wrap spaces/parens in `<>`). Files: `[name](/abs/path/file.ext)` (`%20` for spaces).\n")
+        append("- Mini app: ```html_app block (or named blocks `html_app:index.html`, `css:style.css`, `js:app.js`, or path to `.html`). No alert/confirm/prompt/new tabs.\n\n")
+        append("$h Rules\n")
+        append("- Ambiguous request? Ask concisely with your question tool.\n")
+        append("- Node: `pnpm` for new projects; keep `npm` where `package-lock.json` exists.")
     }.trimEnd()
 
     // ------------------------------------------------------------------ what goes where

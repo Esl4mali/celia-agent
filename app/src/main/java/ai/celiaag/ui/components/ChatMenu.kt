@@ -7,13 +7,17 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -63,8 +67,8 @@ internal fun ChatContextMenu(
 @Composable
 internal fun ChatMenuDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
-        thickness = .5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .13f)
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        thickness = .5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .10f)
     )
 }
 
@@ -101,7 +105,9 @@ internal fun ChatMenuRow(
     val requester = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) requester.bringIntoView() }
     Row(
-        Modifier.fillMaxWidth().bringIntoViewRequester(requester)
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (active) colors.primary.copy(alpha = .08f) else Color.Transparent)
+            .bringIntoViewRequester(requester)
             .semantics { if (active) selected = true }
             .clickable(enabled = enabled, role = Role.Button) {
                 if (entry == null || (entry.shown && !entry.accepted)) {
@@ -109,18 +115,22 @@ internal fun ChatMenuRow(
                     onClick()
                 }
             }
-            .a11yMinTouchTarget(LocalTalkBackOn.current).heightIn(min = 44.dp)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .a11yMinTouchTarget(LocalTalkBackOn.current).heightIn(min = 38.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 14.sp, lineHeight = 19.sp, color = accent ?: colors.onSurface)
+            Text(
+                label, fontSize = 13.sp, lineHeight = 17.sp,
+                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                color = accent ?: colors.onSurface
+            )
             if (detail != null) {
-                Text(detail, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant)
+                Text(detail, fontSize = 11.5.sp, lineHeight = 15.sp, color = colors.onSurfaceVariant)
             }
         }
-        if (active) Icon(Icons.Default.Check, null, Modifier.size(19.dp), tint = colors.primary)
-        else if (icon != null) Icon(icon, null, Modifier.size(19.dp), tint = accent ?: colors.onSurfaceVariant)
+        if (active) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = colors.primary)
+        else if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = accent ?: colors.onSurfaceVariant)
     }
 }

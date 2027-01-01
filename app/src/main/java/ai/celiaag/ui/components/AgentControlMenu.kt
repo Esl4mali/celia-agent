@@ -9,7 +9,13 @@ import ai.celiaag.ui.foundation.LocalReducedMotion
 import ai.celiaag.ui.navigation.LocalWindowNavigation
 import ai.celiaag.ui.settings.settingsSection
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.RepeatMode
@@ -61,10 +67,10 @@ internal data class ControlsButtonState(val agent: AgentKind, val indicator: Col
 internal fun Sliders(state: ControlsButtonState, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val iconTint by animateColorAsState(
-        state.indicator?.let { lerp(it, colors.onSurface, .35f) } ?: colors.onSurface.copy(alpha = .83f),
+        state.indicator?.let { lerp(it, colors.onSurface, .25f) } ?: colors.onSurfaceVariant,
         tween(180), label = "Sliders tint"
     )
-    Box(modifier.size(24.dp)) {
+    Box(modifier.size(20.dp)) {
         Icon(
             rememberSymbolPainter(MiuixIcons.Symbol.Tune), null, Modifier.fillMaxSize(),
             tint = iconTint
@@ -77,7 +83,7 @@ internal fun Sliders(state: ControlsButtonState, modifier: Modifier = Modifier) 
                 ).value
             } else 1f
             Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(9.dp)
+                Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(7.dp)
                     .background(color.copy(alpha = dotAlpha), CircleShape)
                     .border(1.5.dp, colors.surfaceContainer, CircleShape)
             )
@@ -147,59 +153,87 @@ internal fun AgentControlMenu(
     ChatDropdownMenu(
         anchor = choices.controls,
         expanded = choices.controlsOpen,
-        maxHeight = 620.dp,
+        maxWidth = 276.dp,
+        maxHeight = 520.dp,
         onDismissRequest = { choices.controlsOpen = false },
         visual = { Sliders(button) }
     ) {
         val entry = LocalMenuEntry.current
         val menu = remember(choices, entry) { AgentMenuScope(choices, entry) }
         val page = menu.page
-        if (page == null) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)
-                    .semantics(mergeDescendants = true) { heading() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                AgentLogo(agent, Modifier.size(19.dp))
-                Text(agent.label(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface)
-            }
-        } else {
+        val reducedMotion = LocalReducedMotion.current
+        if (page != null) {
             val back = { menu.page = null }
             BackHandler(onBack = back)
             DisposableEffect(entry) {
                 entry?.backToParent = back
                 onDispose { entry?.backToParent = null }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = back) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, L.common.back, Modifier.size(20.dp))
+        }
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else if (targetState != null) {
+                    (slideInHorizontally(tween(200)) { it / 4 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(160)) { -it / 5 } + fadeOut(tween(120)))
+                } else {
+                    (slideInHorizontally(tween(200)) { -it / 4 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(160)) { it / 5 } + fadeOut(tween(120)))
                 }
-                Text(
-                    page, Modifier.weight(1f).padding(end = 16.dp).semantics { heading() },
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface
-                )
+            },
+            label = "Agent menu page"
+        ) { currentPage ->
+            CompositionLocalProvider(LocalRenderedMenuPage provides currentPage) {
+            Column(Modifier.fillMaxWidth()) {
+                if (currentPage == null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+                            .semantics(mergeDescendants = true) { heading() },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AgentLogo(agent, Modifier.size(16.dp))
+                        Text(agent.label(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface)
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { menu.page = null }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, L.common.back, Modifier.size(18.dp))
+                        }
+                        Text(
+                            currentPage, Modifier.weight(1f).padding(end = 12.dp).semantics { heading() },
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                ChatMenuDivider()
+                menu.content()
+                if (currentPage == null && choices.prompts.available) {
+                    ChatMenuDivider()
+                    menu.Action(
+                        L.chat.promptNav.prompts, Icons.Filled.FormatListNumbered,
+                        tint = AppColors.accentIndigo,
+                        onLongClickLabel = L.chat.promptNav.showArrows,
+                        onLongClick = {
+                            choices.prompts.arrowsOn = true
+                        }
+                    ) { choices.prompts.openList(fromCounter = false) }
+                }
+                if (currentPage == null) {
+                    menu.Action(L.common.settings, Icons.Outlined.Settings, tint = AppColors.info) {
+                        navigation.settings(agent.settingsSection)
+                    }
+                }
             }
-        }
-        ChatMenuDivider()
-        menu.content()
-        if (page == null && choices.prompts.available) {
-            ChatMenuDivider()
-            menu.Action(
-                L.chat.promptNav.prompts, Icons.Filled.FormatListNumbered,
-                tint = AppColors.accentIndigo,
-                onLongClickLabel = L.chat.promptNav.showArrows,
-                onLongClick = {
-                    choices.prompts.arrowsOn = true
-                }
-            ) { choices.prompts.openList(fromCounter = false) }
-        }
-        menu.Action(L.common.settings, Icons.Outlined.Settings, tint = AppColors.info) {
-            navigation.settings(agent.settingsSection)
+            }
         }
     }
 }
+
+private val LocalRenderedMenuPage = compositionLocalOf<String?> { null }
 
 internal class AgentMenuScope(
     private val choices: ComposerChoices,
@@ -228,7 +262,8 @@ internal class AgentMenuScope(
         onLongClick: (() -> Unit)? = null,
         onClick: (() -> Unit)? = null
     ) {
-        if (page != null) return
+        val renderedPage = if (chipAgent != null) null else LocalRenderedMenuPage.current
+        if (renderedPage != null) return
         if (chipAgent != null) {
             if (chip == null || onClick == null || !enabled) return
             val anchor = rememberChatAnchor(title)
@@ -252,15 +287,15 @@ internal class AgentMenuScope(
             )
         ControlRow(title, icon, value, tint, modifier, enabled) {
             if (onClick != null) Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(17.dp),
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) .45f else .2f)
+                Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(15.dp),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) .40f else .18f)
             )
         }
     }
 
     @Composable
     fun Toggle(title: String, icon: ImageVector, checked: Boolean, onChange: (Boolean) -> Unit) {
-        if (page != null) return
+        if (chipAgent == null && LocalRenderedMenuPage.current != null) return
         val feedback = LocalHapticFeedback.current
         if (chipAgent != null) {
             val label = if (checked) title else "$title · ${L.common.off}"
@@ -299,14 +334,17 @@ internal class AgentMenuScope(
         content: @Composable () -> Unit
     ) {
         if (chipAgent != null) return
+        val renderedPage = LocalRenderedMenuPage.current
         // Keep the declarations composed so changes in model capabilities
         // also update the open page. Only one list is ever measured or drawn.
-        DisposableEffect(title) {
-            onDispose { if (page == title) page = null }
+        if (renderedPage == page) {
+            DisposableEffect(title) {
+                onDispose { if (page == title) page = null }
+            }
         }
-        if (page == title) {
+        if (renderedPage == title) {
             content()
-        } else if (page == null) {
+        } else if (renderedPage == null) {
             val feedback = LocalHapticFeedback.current
             ControlRow(title, icon, value, tint, Modifier.clickable(role = Role.Button) {
                 if (choices.controlsOpen && page == null) {
@@ -314,8 +352,8 @@ internal class AgentMenuScope(
                     page = title
                 }
             }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(17.dp),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .45f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(15.dp),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .40f))
             }
         }
     }
@@ -378,19 +416,19 @@ private fun ControlRow(
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(14.dp))
-            .then(modifier).heightIn(min = if (LocalTalkBackOn.current) 48.dp else 44.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp))
+            .then(modifier).heightIn(min = if (LocalTalkBackOn.current) 48.dp else 38.dp).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(icon, null, Modifier.size(19.dp), tint = if (enabled) tint else ink.copy(alpha = .35f))
-        Text(title, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 18.sp,
-            color = ink.copy(alpha = if (enabled) .94f else .4f))
+        Icon(icon, null, Modifier.size(16.dp), tint = if (enabled) tint else ink.copy(alpha = .35f))
+        Text(title, Modifier.weight(1f), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Normal,
+            color = ink.copy(alpha = if (enabled) .92f else .4f))
         if (value != null) {
             Text(
                 value, Modifier.weight(1f), textAlign = TextAlign.End,
-                fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium,
-                color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis
+                fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+                color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
         trailing()

@@ -733,6 +733,11 @@ fun ChatInputBar(
                         voice = voice, cancelling = cancelling, pickerVisible = pickerVisible, restoreEditor = restoreEditor,
                         modifier = Modifier.weight(1f, fill = expanded)
                     )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        thickness = .5.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)
+                    )
                     val sending = action == ComposerAction.Send || action == ComposerAction.Queue
                     ComposerActions(
                         name = selectedModel.displayName, quota = quota, familyColor = familyColor, agent = agent,

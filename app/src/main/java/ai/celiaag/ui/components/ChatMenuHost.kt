@@ -9,7 +9,10 @@ import ai.celiaag.ui.foundation.UiBackHandler
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -196,8 +199,8 @@ internal fun ChatDropdownMenu(
     onDismissRequest: () -> Unit,
     valueRow: Boolean = false,
     kind: ChatMenuKind = ChatMenuKind.Actions,
-    maxWidth: Dp = 320.dp,
-    maxHeight: Dp = 480.dp,
+    maxWidth: Dp = 264.dp,
+    maxHeight: Dp = 420.dp,
     horizontalAlignment: Alignment.Horizontal = Alignment.End,
     visual: @Composable () -> Unit = {},
     fitContent: Boolean = false,
@@ -402,7 +405,7 @@ private fun BoxScope.AnchoredMenu(
 ) {
     UiBackHandler(entry.shown, entry.dismiss)
     val direction = LocalLayoutDirection.current
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     val limit = if (compact && !entry.kind.besideAnchor) with(LocalDensity.current) {
         (bounds.height.toDp() - 16.dp).coerceIn(0.dp, entry.maxHeight)
     } else height
@@ -429,11 +432,11 @@ private fun BoxScope.AnchoredMenu(
         val progress = transition.animateFloat(
             transitionSpec = {
                 val opening = targetState == EnterExitState.Visible
-                tween(when {
-                    !motion -> 0
-                    expandFromAnchor -> if (opening) 280 else 200
-                    else -> if (opening) 150 else 100
-                })
+                when {
+                    !motion -> tween(0)
+                    opening -> spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
+                    else -> tween(if (expandFromAnchor) 160 else 110, easing = FastOutLinearInEasing)
+                }
             },
             label = "Menu expansion"
         ) { if (it == EnterExitState.Visible) 1f else 0f }
@@ -478,9 +481,10 @@ private fun BoxScope.AnchoredMenu(
                             translationY = remaining * (origin.center.y - panel.top - pivot.pivotFractionY * child.height)
                             alpha = (t * 2f).coerceAtMost(1f)
                         } else {
-                            scaleX = 1f - .04f * remaining
+                            scaleX = 1f - .08f * remaining
                             scaleY = scaleX
-                            alpha = t
+                            translationY = remaining * 6.dp.toPx()
+                            alpha = t.coerceIn(0f, 1f)
                         }
                     }
                 }
@@ -490,7 +494,7 @@ private fun BoxScope.AnchoredMenu(
                     Modifier.widthIn(max = width).width(IntrinsicSize.Max) else Modifier.width(width))
                 .heightIn(max = limit)
                 .then(paint)
-                .then(if (entry.kind.fixedViewport) Modifier else Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)),
+                .then(if (entry.kind.fixedViewport) Modifier else Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)),
             content = content
         )
     }

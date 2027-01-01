@@ -4,6 +4,9 @@
   "min_supported_version_code": 1,
   "changelog": [
     "First release of Celia Agent",
+    "My agents: specialists with their own skills and chats",
+    "Call agents into a chat with @ and their name",
+    "Discover skills, MCP servers and plugins from GitHub",
     "One-line message box that grows as you type",
     "Context, permissions and effort icons beside the model name",
     "Your messages use the full chat width",

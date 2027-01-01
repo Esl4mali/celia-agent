@@ -4,6 +4,11 @@
 
 Coding agents on your Android phone: chat, code editor, Git and a Linux terminal in one app.
 
+A fork of [AntiGem](https://github.com/antigem/antigem), built to be better and stronger.
+
+- Your own agents, each with a name, role, model, skills and chats
+- Call agents into the same chat with `@` and their name
+- Trending skills, MCP servers and plugins, live from GitHub
 - One-line message box that grows as you type
 - Context, permissions and effort beside the model name
 - Full-width messages, quick motion, and Jasmine, Rose, Sea and Amber colors

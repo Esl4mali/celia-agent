@@ -73,7 +73,8 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           tag="v$(python3 scripts/release_version.py name)"
-          python3 scripts/release_version.py changelog > notes.md
+          # a written description wins over the plain changelog
+          cp "docs/releases/$tag.md" notes.md 2>/dev/null || python3 scripts/release_version.py changelog > notes.md
           # the same version is rebuilt until it is finished: replace its file and move its tag
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber

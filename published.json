@@ -4,6 +4,9 @@
   "min_supported_version_code": 1,
   "changelog": [
     "First release of Celia Agent",
+    "My agents: specialists with their own skills and chats",
+    "Call agents into a chat with @ and their name",
+    "Discover skills, MCP servers and plugins from GitHub",
     "One-line message box that grows as you type",
     "Context, permissions and effort icons beside the model name",
     "Your messages use the full chat width",
@@ -11,11 +14,11 @@
     "Faster page and step animations"
   ],
   "is_critical": false,
-  "published_at": "2026-12-31T20:22:57Z",
+  "published_at": "2027-01-01T10:54:33Z",
   "assets": {
     "Celia-Agent-v1.0.0.apk": {
-      "size": 26692603,
-      "sha256": "0329cd779e81fd9aa3d4565b40348de69786adcbcfa109c7d60ae5786fc70825"
+      "size": 26730161,
+      "sha256": "45e5cbf32ed7b66653c7b12e9d9372c7103514605af16a30b3b1a5a42c37b539"
     }
   }
 }

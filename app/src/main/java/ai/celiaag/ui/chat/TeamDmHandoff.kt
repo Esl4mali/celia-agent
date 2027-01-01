@@ -25,7 +25,7 @@ internal data class TeamDmHandoff(
     val originId get() = prompt.conversationId
 
     fun owns(chat: Conversation?): Boolean =
-        (chat?.id == originId && chat.agent == originAgent) || (chat?.id == nativeId && chat.agent == agent)
+        chat != null && ((chat.id == originId && chat.agent == originAgent) || (chat.id == nativeId && chat.agent == agent))
 
     fun canOpen(chat: Conversation?, requestId: String): Boolean =
         prompt.id == requestId && nativeId == null && !finished && owns(chat)

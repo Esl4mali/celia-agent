@@ -547,11 +547,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     internal val dmHandoff = _dmHandoff.asStateFlow()
 
     /** Called synchronously, before sendMessage clears the draft and attachments. */
-    internal fun beginTeamDm(chat: Conversation, text: String, fromComposer: Boolean): String {
+    internal fun beginTeamDm(chat: Conversation, text: String, fromComposer: Boolean, targetAgent: AgentKind = chat.agent): String {
         val prompt = ChatMessage(conversationId = chat.id, role = MessageRole.USER,
             content = PromptExpansion.cleanTitle(text), attachments = if (fromComposer) _attachments.value else emptyList())
         val previous = messages.value.forConversation(chat.id).lastOrNull { it.role == MessageRole.USER }
-        _dmHandoff.value = TeamDmHandoff(chat.agent, prompt, previous?.id, fromComposer)
+        _dmHandoff.value = TeamDmHandoff(targetAgent, prompt, previous?.id, fromComposer, originAgent = chat.agent)
         return prompt.id
     }
 
@@ -1340,13 +1340,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     val isTranscribingAudio = agyBackend.isTranscribingAudio
-    fun retryMessage(messageId: String) = when {
-        isClaudeActive -> claudeBackend.regenerate(messageId)
-        isOpenCodeActive -> openCodeBackend.regenerate(messageId)
-        isCodexActive -> codexBackend.regenerate(messageId)
-        isLocalActive -> localBackend.regenerate(messageId)
-        isDshActive -> dshBackend.regenerate(messageId)
-        else -> agyBackend.retryMessage(messageId)
+    fun retryMessage(messageId: String) {
+        val chatId = currentConversation.value?.id
+        val trackRetry = !isLocalActive && !isStreaming.value && chatId != null
+        val asked = if (trackRetry) ai.celiaag.data.teams.retryPromptText(messages.value, messageId) else ""
+        when {
+            isClaudeActive -> claudeBackend.regenerate(messageId)
+            isOpenCodeActive -> openCodeBackend.regenerate(messageId)
+            isCodexActive -> codexBackend.regenerate(messageId)
+            isLocalActive -> localBackend.regenerate(messageId)
+            isDshActive -> dshBackend.regenerate(messageId)
+            else -> agyBackend.retryMessage(messageId)
+        }
+        if (trackRetry) ai.celiaag.data.teams.TeamCore.onScreenRetry(chatId, asked)
     }
     fun prepareEditMessage(messageId: String): String? {
         if (isLocalActive) return null

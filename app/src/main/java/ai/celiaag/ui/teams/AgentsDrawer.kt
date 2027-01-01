@@ -3,26 +3,39 @@ package ai.celiaag.ui.teams
 import ai.celiaag.data.teams.Member
 import ai.celiaag.data.teams.TeamCore
 import ai.celiaag.data.teams.TeamSession
+import ai.celiaag.data.teams.chats.ChatRouter
 import ai.celiaag.i18n.L
-import ai.celiaag.theme.ChatType
+import ai.celiaag.theme.AppColors
+import ai.celiaag.ui.components.readableTint
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
@@ -47,8 +60,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,105 +79,293 @@ internal class AgentsDrawerActions(
 
 private const val SHOWN_CHATS = 5
 
-/** The user's agents (Teams members) in the sidebar, each with its own chats under it. */
+internal fun agentGridColumns(widthDp: Float): Int = (widthDp / 64f).toInt().coerceIn(3, 5)
+
+internal fun filterMentionCandidates(
+    members: List<Member>,
+    ownerId: String?,
+    query: String,
+    alreadyMentioned: Set<String> = emptySet()
+): List<Member> {
+    val eligible = members.filter { it.id != ownerId && it.id !in alreadyMentioned }
+    if (query.isBlank()) return eligible
+    val matching = eligible.filter { it.name.contains(query, ignoreCase = true) }
+    val (starts, contains) = matching.partition { it.name.startsWith(query, ignoreCase = true) }
+    return starts + contains
+}
+
+/** The user's agents (Teams members) in the sidebar as a compact aligned icon grid, with the selected agent's chats below. */
 @Composable
 internal fun AgentsDrawerSection(currentChatId: String?, actions: AgentsDrawerActions) {
     val members by TeamCore.members.collectAsState()
     val version by TeamCore.version.collectAsState()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(L.teams.drawer.myAgents, Modifier.weight(1f).semantics { heading() },
-                style = ChatType.section, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            actions.newGroup?.let { HeaderButton(Icons.Outlined.Groups, L.teams.drawer.newGroupChat, it) }
-            HeaderButton(Icons.Filled.Add, L.teams.drawer.newAgent, actions.newAgent)
+    val colors = MaterialTheme.colorScheme
+    val activeOwnerId = remember(currentChatId, version) {
+        if (TeamCore.attached) TeamCore.memberOfChat(currentChatId)?.id else null
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                L.teams.drawer.myAgents,
+                Modifier.weight(1f).semantics { heading() },
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceVariant
+            )
+            actions.newGroup?.let { HeaderButton(Icons.Outlined.Groups, L.teams.drawer.newGroupChat, TeamsAccent, it) }
+            HeaderButton(Icons.Filled.Add, L.teams.drawer.newAgent, colors.primary, actions.newAgent)
         }
-        if (members.isEmpty()) Text(
-            L.teams.drawer.firstAgent, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = actions.newAgent)
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-        )
-        members.forEach { m ->
-            val expanded = open == m.id
-            AgentRow(m, version, expanded) { open = if (expanded) null else m.id }
-            if (expanded) AgentChats(m, version, currentChatId, actions)
+        if (members.isEmpty()) {
+            Text(
+                L.teams.drawer.firstAgent,
+                fontSize = 11.5.sp,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = actions.newAgent)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+            )
+        } else {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val cols = agentGridColumns(maxWidth.value)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    members.chunked(cols).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { m ->
+                                val working = remember(m.id, version) { TeamCore.isWorking(m.id) }
+                                val selected = open == m.id
+                                AgentIconTile(
+                                    m = m,
+                                    working = working,
+                                    hasActiveChat = activeOwnerId == m.id,
+                                    selected = selected,
+                                    modifier = Modifier.weight(1f)
+                                ) { open = if (selected) null else m.id }
+                            }
+                            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+            val selectedMember = remember(members, open) { members.firstOrNull { it.id == open } }
+            AnimatedVisibility(
+                visible = selectedMember != null,
+                enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+                exit = fadeOut(tween(100)) + shrinkVertically(tween(120))
+            ) {
+                selectedMember?.let { AgentChatsPanel(it, version, currentChatId, actions) }
+            }
         }
     }
 }
 
 @Composable
-private fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(icon, label, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun HeaderButton(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+        Icon(icon, label, Modifier.size(18.dp), tint = tint)
+    }
 }
 
 @Composable
-private fun AgentRow(m: Member, version: Long, expanded: Boolean, onClick: () -> Unit) {
-    val working = remember(m.id, version) { TeamCore.isWorking(m.id) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+private fun AgentIconTile(
+    m: Member,
+    working: Boolean,
+    hasActiveChat: Boolean,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    val accentInk = readableTint(TeamsAccent, colors.surface)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) TeamsAccent.copy(alpha = .14f) else colors.surface.copy(alpha = .55f))
+            .border(
+                1.dp,
+                if (selected) TeamsAccent.copy(alpha = .50f) else colors.outlineVariant.copy(alpha = .22f),
+                shape
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MemberFace(m, 32.dp, faceStateOf(m.id, m.paused, working, healthOk = true))
-        Column(Modifier.weight(1f)) {
-            Text(m.name, style = ChatType.history, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (m.role.isNotBlank()) Text(m.role, style = ChatType.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(contentAlignment = Alignment.Center) {
+            MemberFace(m, 28.dp, faceStateOf(m.id, m.paused, working, healthOk = true))
+            val dotColor = when {
+                working -> AppColors.success
+                hasActiveChat -> TeamsAccent
+                else -> null
+            }
+            if (dotColor != null) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(6.dp)
+                        .clip(CircleShape).background(dotColor)
+                )
+            }
         }
-        Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            m.name,
+            fontSize = 10.5.sp,
+            lineHeight = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) accentInk else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
 @Composable
-private fun AgentChats(m: Member, version: Long, currentChatId: String?, actions: AgentsDrawerActions) {
+private fun AgentChatsPanel(m: Member, version: Long, currentChatId: String?, actions: AgentsDrawerActions) {
+    val colors = MaterialTheme.colorScheme
+    val accentInk = readableTint(TeamsAccent, colors.surface)
     val chats by produceState<List<TeamSession>>(emptyList(), m.id, version) {
         value = withContext(Dispatchers.IO) { if (TeamCore.attached) TeamCore.dmTopics(m.id) else emptyList() }
     }
-    Column(Modifier.fillMaxWidth().padding(start = 30.dp, bottom = 4.dp)) {
-        ChildRow(L.teams.screen.newChat, Icons.Filled.Add) { actions.newChat(m) }
-        chats.take(SHOWN_CHATS).forEach { s ->
-            ChildRow(topicTitle(s), selected = s.nativeChatId == currentChatId) { actions.openChat(s) }
-        }
-        ChildRow(if (chats.size > SHOWN_CHATS) L.teams.drawer.allAgentChats else L.teams.drawer.agentPage, Icons.Outlined.Person) { actions.openAgent(m) }
-    }
-}
-
-@Composable
-private fun ChildRow(text: String, icon: ImageVector? = null, selected: Boolean = false, onClick: () -> Unit) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface.copy(alpha = .72f),
+        border = BorderStroke(1.dp, TeamsAccent.copy(alpha = .28f))
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = quiet)
-        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (icon != null) quiet else MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MemberFace(m, 20.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        m.name,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (m.role.isNotBlank()) {
+                        Text(
+                            m.role,
+                            fontSize = 10.sp,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    onClick = { actions.newChat(m) },
+                    shape = RoundedCornerShape(50),
+                    color = TeamsAccent.copy(alpha = .14f)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(13.dp), tint = accentInk)
+                        Text(L.teams.screen.newChat, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = accentInk)
+                    }
+                }
+                IconButton(onClick = { actions.openAgent(m) }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Outlined.Person, L.teams.drawer.agentPage, Modifier.size(15.dp), tint = colors.onSurfaceVariant)
+                }
+            }
+            chats.take(SHOWN_CHATS).forEach { s ->
+                val selected = s.nativeChatId == currentChatId
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) TeamsAccent.copy(alpha = .14f) else Color.Transparent)
+                        .clickable(role = Role.Button) { actions.openChat(s) }
+                        .heightIn(min = 36.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.ChatBubbleOutline,
+                        null,
+                        Modifier.size(13.dp),
+                        tint = if (selected) accentInk else colors.onSurfaceVariant
+                    )
+                    Text(
+                        topicTitle(s),
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) accentInk else colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (chats.size > SHOWN_CHATS) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { actions.openAgent(m) }
+                        .heightIn(min = 32.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        L.teams.drawer.allAgentChats,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accentInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
-/** In a member's own chat: the colleagues whose names start with the "@…" being typed. */
+/** In any chat (new, normal, or a member's DM): text-only "@Name" suggestions for agents not yet mentioned in the message. */
 @Composable
-internal fun ColleagueSuggestions(chatId: String?, query: String, onPick: (String) -> Unit) {
+internal fun ColleagueSuggestions(chatId: String?, query: String, otherInputText: String = "", onPick: (String) -> Unit) {
+    if (!TeamCore.attached) return
     val members by TeamCore.members.collectAsState()
     val version by TeamCore.version.collectAsState()
     val pending by TeamCore.pending.collectAsState()
-    val owner = remember(chatId, version, pending) { TeamCore.memberOfChat(chatId) } ?: return
-    val shown = members.filter { it.id != owner.id && it.name.startsWith(query, ignoreCase = true) }
+    val owner = remember(chatId, version, pending) { TeamCore.memberOfChat(chatId) }
+    val alreadyMentioned = remember(otherInputText, members) {
+        if (otherInputText.isBlank()) emptySet() else ChatRouter.called(otherInputText, members).toSet()
+    }
+    val shown = remember(members, owner?.id, query, alreadyMentioned) {
+        filterMentionCandidates(members, owner?.id, query, alreadyMentioned)
+    }
     if (shown.isEmpty()) return
-    LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val colors = MaterialTheme.colorScheme
+    val accentInk = readableTint(TeamsAccent, colors.surface)
+    LazyRow(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         items(shown, key = { it.id }) { m ->
             Surface(
-                onClick = { onPick(m.name) }, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                onClick = { onPick(m.name) },
+                shape = RoundedCornerShape(10.dp),
+                color = colors.surfaceContainerHigh,
+                border = BorderStroke(1.dp, TeamsAccent.copy(alpha = .35f))
             ) {
-                Row(Modifier.padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MemberFace(m, 20.dp)
-                    Text("@${m.name}", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("@${m.name}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accentInk)
+                    if (m.role.isNotBlank()) {
+                        Text(m.role, fontSize = 10.5.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

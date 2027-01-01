@@ -36,7 +36,9 @@ import ai.celiaag.ui.components.ChatMenuRow
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import ai.celiaag.ui.components.AgentLogo
+import ai.celiaag.ui.components.accent
 import ai.celiaag.ui.components.label
+import ai.celiaag.ui.components.readableTint
 import ai.celiaag.ui.teams.TeamsEmblemIcon
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +56,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.Add
@@ -134,6 +137,7 @@ internal fun ChatHistoryDrawer(
     onRetry: () -> Unit = {},
     onSelectConversation: (String) -> Unit,
     onNewChat: () -> Unit,
+    onNewAgentChat: ((ai.celiaag.domain.model.AgentKind) -> Unit)? = null,
     onDeleteConversation: (String) -> Unit,
     onForkConversation: (String) -> Unit = {},
     onTerminateInstance: (String) -> Unit = {},
@@ -629,7 +633,9 @@ internal fun ChatHistoryDrawer(
             if (multi && folderActions != null) FolderSelectionBar(folderActions)
             else HistoryHeader(state.list) {
                 closeSearch()
-                if (filter.category != null && folderActions != null) folderActions.newIn(filter.category) else onNewChat()
+                if (filter.category != null && folderActions != null) folderActions.newIn(filter.category)
+                else if (agentFilter != null && onNewAgentChat != null) onNewAgentChat(agentFilter)
+                else onNewChat()
             }
         },
         bottomBar = {
@@ -684,6 +690,9 @@ internal fun ChatHistoryDrawer(
                             }
                         }
                         if (!archived) {
+                            if (agentFilter != null && onNewAgentChat != null) {
+                                AgentNewChatRow(agentFilter) { closeSearch(); onNewAgentChat(agentFilter) }
+                            }
                             if (jarvisEnabled && jarvisFilter && onNewJarvisChat != null) {
                                 JarvisNewChatRow(visibleAgents, onNewJarvisChat)
                             }
@@ -1437,6 +1446,43 @@ class ClaudeDrawerActions(
  * The Jarvis tab's "New Jarvis chat" button. The chat opens like any new chat (pick the agent above the empty chat, the
  * model in the input bar); it only adds Jarvis' tools, guide and command strip.
  */
+@Composable
+private fun AgentNewChatRow(agent: AgentKind, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val accent = agent.accent()
+    val tint = readableTint(accent, colors.surface)
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(shape)
+            .background(accent.copy(alpha = 0.09f))
+            .border(1.dp, accent.copy(alpha = 0.30f), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 38.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (agent == AgentKind.LOCAL) {
+            Icon(Icons.Outlined.PhoneAndroid, null, Modifier.size(16.dp), tint = tint)
+        } else {
+            AgentLogo(agent, Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "${L.teams.screen.newChat} · ${agent.label()}",
+            modifier = Modifier.weight(1f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Icon(Icons.Filled.Add, null, Modifier.size(16.dp), tint = tint)
+    }
+}
+
 @Composable
 private fun JarvisNewChatRow(
     @Suppress("UNUSED_PARAMETER") agents: List<ai.celiaag.domain.model.AgentKind>,

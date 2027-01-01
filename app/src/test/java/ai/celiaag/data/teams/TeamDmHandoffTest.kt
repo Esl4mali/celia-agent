@@ -134,4 +134,14 @@ class TeamDmHandoffTest {
         assertEquals("Hi", TurnRunner.run(session, "Hello", timing).text)
         assertFalse(session.started.isCompleted)
     }
+
+    @Test fun crossAgentHandoffOwnsOriginDraftAndTargetNativeChat() {
+        val agyDraft = Conversation(id = "agy_draft", agent = AgentKind.AGY)
+        val crossPrompt = ChatMessage("req2", agyDraft.id, MessageRole.USER, "@Coder hi")
+        val handoff = TeamDmHandoff(AgentKind.CLAUDE, crossPrompt, previousUserId = null, originAgent = AgentKind.AGY)
+            .copy(nativeId = "claude_native")
+        assertTrue(handoff.owns(agyDraft))
+        assertTrue(handoff.owns(Conversation(id = "claude_native", agent = AgentKind.CLAUDE)))
+        assertFalse(handoff.owns(Conversation(id = "agy_draft", agent = AgentKind.CODEX)))
+    }
 }

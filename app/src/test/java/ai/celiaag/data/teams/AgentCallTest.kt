@@ -2,9 +2,13 @@ package ai.celiaag.data.teams
 
 import ai.celiaag.data.teams.chats.ChatRouter
 import ai.celiaag.data.teams.chats.DmCall
+import ai.celiaag.data.teams.chats.NewChatCallMode
+import ai.celiaag.data.teams.chats.resolveNewChatCall
 import ai.celiaag.data.teams.run.Persona
 import ai.celiaag.domain.model.ChatMessage
 import ai.celiaag.domain.model.MessageRole
+import ai.celiaag.ui.teams.agentGridColumns
+import ai.celiaag.ui.teams.filterMentionCandidates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,5 +53,30 @@ class AgentCallTest {
     @Test fun membersSavedBeforeSkillsStillLoad() {
         val old = TeamJson.decodeFromString(Member.serializer(), """{"id":"m_1","name":"Raj","agent":"CLAUDE"}""")
         assertEquals(emptyList<MemberSkill>(), old.skills)
+    }
+
+    @Test fun multipleAgentsCanBeCalledAndFiltered() {
+        val lead = m("Lead")
+        val all = listOf(lead, coder, designer)
+        assertEquals(listOf(lead.id, coder.id, designer.id), ChatRouter.called("@Lead @Coder @مصمم", all))
+        assertEquals(listOf(lead, coder, designer), filterMentionCandidates(all, ownerId = null, query = ""))
+        assertEquals(listOf(lead, designer), filterMentionCandidates(all, ownerId = coder.id, query = ""))
+        assertEquals(listOf(designer), filterMentionCandidates(all, ownerId = null, query = "", alreadyMentioned = setOf(lead.id, coder.id)))
+        val withMid = all + m("ProCoder")
+        assertEquals(listOf(coder.id, withMid.last().id), filterMentionCandidates(withMid, ownerId = null, query = "cod").map { it.id })
+        assertEquals(listOf(designer.id), filterMentionCandidates(all, ownerId = null, query = "مص").map { it.id })
+    }
+
+    @Test fun newChatCallModeChoosesDmOrGroup() {
+        assertEquals(NewChatCallMode.NONE, resolveNewChatCall(emptyList(), hasPriorMessages = false))
+        assertEquals(NewChatCallMode.DIRECT_DM, resolveNewChatCall(listOf(coder.id), hasPriorMessages = false))
+        assertEquals(NewChatCallMode.GROUP, resolveNewChatCall(listOf(coder.id), hasPriorMessages = true))
+        assertEquals(NewChatCallMode.GROUP, resolveNewChatCall(listOf(coder.id, designer.id), hasPriorMessages = false))
+    }
+
+    @Test fun agentGridColumnsStaysCompactAndBounded() {
+        assertEquals(3, agentGridColumns(120f))
+        assertEquals(4, agentGridColumns(260f))
+        assertEquals(5, agentGridColumns(420f))
     }
 }

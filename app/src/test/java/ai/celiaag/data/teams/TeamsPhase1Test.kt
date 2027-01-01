@@ -1,10 +1,12 @@
 package ai.celiaag.data.teams
 
+import ai.celiaag.data.remote.PromptExpansion
 import ai.celiaag.data.teams.run.FreshChats
 import ai.celiaag.data.teams.run.TurnNotes
 import ai.celiaag.data.teams.store.TeamsDb
 import ai.celiaag.domain.model.ChatMessage
 import ai.celiaag.domain.model.MessageRole
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,5 +68,82 @@ class TeamsPhase1Test {
         assertFalse(t.contains("tool_call"))
         assertEquals("User: Thanks", FreshChats.lastLines(msgs, 1))
         assertTrue(FreshChats.estimateTokens(msgs) > 0)
+    }
+
+    @Test fun retryPromptTextUsesTargetOrPrecedingUserPrompt() {
+        val u1 = ChatMessage(id = "u1", conversationId = "c", role = MessageRole.USER, content = PromptExpansion.hidden("notes") + "First ask")
+        val a1 = ChatMessage(id = "a1", conversationId = "c", role = MessageRole.ASSISTANT, content = "Reply 1")
+        val u2 = ChatMessage(id = "u2", conversationId = "c", role = MessageRole.USER, content = PromptExpansion.hidden("notes") + "Second ask")
+        val a2 = ChatMessage(id = "a2", conversationId = "c", role = MessageRole.ASSISTANT, content = "Reply 2")
+        val msgs = listOf(u1, a1, u2, a2)
+
+        assertEquals("First ask", retryPromptText(msgs, "u1"))
+        assertEquals("First ask", retryPromptText(msgs, "a1"))
+        assertEquals("Second ask", retryPromptText(msgs, "a2"))
+        assertEquals("Second ask", retryPromptText(msgs, "missing"))
+        assertEquals("retried message", retryPromptText(listOf(a1), "a1"))
+    }
+
+    @Test fun trackScreenTurnRecordsRetryWhenSeenAndSkipsWhenNeverStarted() = runTest {
+        var clock = 0L
+        var working = false
+        var started = 0
+        val endedSeen = mutableListOf<Boolean>()
+        var completed = 0
+
+        // 1. Retry sees work, then settles after 2s idle -> records start, end and completion
+        var ticks = 0
+        val seenRetry = trackScreenTurn(
+            isWorking = {
+                ticks++
+                working = ticks in 2..3
+                working
+            },
+            onStarted = { started++ },
+            onEnded = { endedSeen += it },
+            onComplete = { completed++ },
+            recordOnlyIfSeen = true,
+            now = { clock },
+            sleep = { clock += it }
+        )
+        assertTrue(seenRetry)
+        assertEquals(1, started)
+        assertEquals(listOf(true), endedSeen)
+        assertEquals(1, completed)
+
+        // 2. Retry never starts within grace window -> skips callbacks
+        clock = 0L
+        started = 0
+        endedSeen.clear()
+        completed = 0
+        val skippedRetry = trackScreenTurn(
+            isWorking = { false },
+            onStarted = { started++ },
+            onEnded = { endedSeen += it },
+            onComplete = { completed++ },
+            recordOnlyIfSeen = true,
+            now = { clock },
+            sleep = { clock += it }
+        )
+        assertFalse(skippedRetry)
+        assertEquals(0, started)
+        assertEquals(listOf(false), endedSeen)
+        assertEquals(0, completed)
+
+        // 3. Regular send (recordOnlyIfSeen = false) still finishes and completes even if never seen working
+        clock = 0L
+        endedSeen.clear()
+        completed = 0
+        val regularSend = trackScreenTurn(
+            isWorking = { false },
+            onEnded = { endedSeen += it },
+            onComplete = { completed++ },
+            recordOnlyIfSeen = false,
+            now = { clock },
+            sleep = { clock += it }
+        )
+        assertTrue(regularSend)
+        assertEquals(listOf(false), endedSeen)
+        assertEquals(1, completed)
     }
 }

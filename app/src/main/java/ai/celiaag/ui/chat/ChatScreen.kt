@@ -1957,6 +1957,14 @@ fun ChatScreen(
             loadHistoryMessages = viewModel::loadHistoryMessages,
             onSelectConversation = { id -> navigation.selectHistoryChat(id) },
             onNewChat = newChat,
+            onNewAgentChat = { agent ->
+                navigation.rememberMainChat()
+                drawerState.closeForChat()
+                ai.celiaag.ui.teams.TeamsNav.closeMainChat()
+                conversationBackStack.clear()
+                val keepDraft = activeDraftKey == "new" && (inputState.text.isNotEmpty() || attachments.isNotEmpty() || isUploadingAttachment)
+                viewModel.startNewChat(agent, useSharedDraft = !keepDraft)
+            },
             onDeleteConversation = { id ->
                 FeedWindow.forget(id)
                 conversationBackStack.removeAll { it.equals(id, ignoreCase = true) }
@@ -2249,11 +2257,15 @@ fun ChatScreen(
         ai.celiaag.ui.components.ChatReadAloudBar(visible = !inputExpanded)
 
         mentionTrigger?.let { at ->
-            ai.celiaag.ui.teams.ColleagueSuggestions(currentConv?.id, at.query) { name ->
+            val full = inputState.text.toString()
+            val otherText = if (at.index in 0..at.end && at.end <= full.length) full.removeRange(at.index, at.end) else full
+            ai.celiaag.ui.teams.ColleagueSuggestions(currentConv?.id, at.query, otherText) { name ->
                 // only while the same "@…" is still at the cursor
                 if (at == mentionTrigger) inputState.edit {
-                    replace(at.index, at.end, "@$name ")
-                    placeCursorBeforeCharAt(at.index + name.length + 2)
+                    if (at.index in 0..at.end && at.end <= length) {
+                        replace(at.index, at.end, "@$name ")
+                        placeCursorBeforeCharAt(at.index + name.length + 2)
+                    }
                 }
             }
         }

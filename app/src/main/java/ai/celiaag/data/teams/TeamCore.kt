@@ -412,6 +412,9 @@ object TeamCore {
     /** The chat screen: a message typed in a member's chat (see [TeamTurns.intercept]). */
     fun interceptScreenMessage(chatId: String?, text: String): String? = TeamTurns.intercept(chatId, text)
 
+    /** The chat screen: a retried/regenerated turn in a member's chat keeps session timing and life log up to date. */
+    fun onScreenRetry(chatId: String?, promptText: String) = TeamTurns.onScreenRetry(chatId, promptText)
+
     /** An empty chat on screen becomes [memberId]'s new DM: its first message starts it (agent chip → Members, New chat). */
     fun linkEmptyChat(chatId: String, memberId: String) {
         pendingLinks[chatId] = memberId

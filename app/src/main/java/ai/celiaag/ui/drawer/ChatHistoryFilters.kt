@@ -10,6 +10,7 @@ import ai.celiaag.ui.components.*
 import ai.celiaag.ui.jarvis.JarvisBotIcon
 import ai.celiaag.ui.teams.TeamsEmblemIcon
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,6 +44,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +57,35 @@ private fun HistorySource.label(): String = when (this) {
     HistorySource.Jarvis -> L.common.jarvis
     HistorySource.Teams -> L.common.teams
     is HistorySource.Agent -> kind.label()
+}
+
+internal fun HistorySource.shortLabel(): String = when (this) {
+    HistorySource.All -> L.folders.all
+    HistorySource.Jarvis -> L.common.jarvis
+    HistorySource.Teams -> L.common.teams
+    is HistorySource.Agent -> when (kind) {
+        AgentKind.AGY -> "AGY"
+        AgentKind.CLAUDE -> L.common.claude
+        AgentKind.OPENCODE -> "OpenCode"
+        AgentKind.CODEX -> L.common.codex
+        AgentKind.LOCAL -> L.common.onDevice
+        AgentKind.DSH -> "DeepSeek"
+    }
+}
+
+internal fun nextHistorySource(current: HistorySource, tapped: HistorySource): HistorySource =
+    if (current == tapped && tapped != HistorySource.All) HistorySource.All else tapped
+
+@Composable
+private fun HistorySource.accentColor(mono: Boolean): Color {
+    val colors = MaterialTheme.colorScheme
+    if (mono) return colors.onSurface
+    return when (this) {
+        HistorySource.All -> colors.primary
+        HistorySource.Jarvis -> ai.celiaag.ui.jarvis.Cyan
+        HistorySource.Teams -> ai.celiaag.ui.teams.TeamsAccent
+        is HistorySource.Agent -> kind.accent()
+    }
 }
 
 /** The menu and direct filter row have independent color preferences. */
@@ -228,42 +260,78 @@ internal fun HistoryFilterIcons(
     if (sources.size < 2) return
     val mono = !ModernUi.filterRowColors
     val feedback = LocalHapticFeedback.current
-    val ink = MaterialTheme.colorScheme.onSurface
+    val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val slot = maxOf(48.dp, maxWidth / sources.size)
+        val spacing = 4.dp
+        val tileWidth = if (sources.size <= 5) {
+            ((maxWidth - spacing * (sources.size - 1)) / sources.size).coerceAtLeast(48.dp)
+        } else 56.dp
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
-        if (onSelect != null) LaunchedEffect(selected, sources, slot, maxWidth, density) {
+        if (onSelect != null) LaunchedEffect(selected, sources, tileWidth, maxWidth, density) {
             val index = sources.indexOf(selected).coerceAtLeast(0)
             with(density) {
-                val start = index * slot.roundToPx()
-                val end = start + slot.roundToPx()
+                val step = (tileWidth + spacing).roundToPx()
+                val start = index * step
+                val end = start + tileWidth.roundToPx()
                 if (start < scroll.value) scroll.scrollTo(start)
                 else if (end > scroll.value + maxWidth.roundToPx()) scroll.scrollTo(end - maxWidth.roundToPx())
             }
         }
         val navigation = if (onSelect == null) Modifier else Modifier.horizontalScroll(scroll).selectableGroup()
-        Row(Modifier.fillMaxWidth().then(navigation)) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp).then(navigation),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
             sources.forEach { source ->
                 val active = source == selected
                 val label = source.label()
+                val accent = source.accentColor(mono)
+                val shape = RoundedCornerShape(12.dp)
                 val action = if (onSelect == null) Modifier else Modifier.selectable(active, role = Role.RadioButton) {
-                    if (!active) {
+                    val next = nextHistorySource(selected, source)
+                    if (next != selected) {
                         feedback.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onSelect(source)
+                        onSelect(next)
                     }
                 }
-                Box(Modifier.size(slot, 48.dp).clip(CircleShape).then(action)
-                    .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(36.dp).background(if (active) ink.copy(alpha = .10f) else Color.Transparent, CircleShape)
-                        .alpha(if (active) 1f else .74f), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.width(tileWidth).clip(shape)
+                        .background(if (active) accent.copy(alpha = .14f) else colors.surface.copy(alpha = .50f))
+                        .border(1.dp, if (active) accent.copy(alpha = .45f) else colors.outlineVariant.copy(alpha = .22f), shape)
+                        .then(action)
+                        .padding(horizontal = 3.dp, vertical = 5.dp)
+                        .semantics { contentDescription = label },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.size(26.dp).clip(RoundedCornerShape(8.dp))
+                            .background(accent.copy(alpha = if (active) .18f else .08f))
+                            .alpha(if (active) 1f else .84f),
+                        contentAlignment = Alignment.Center
+                    ) {
                         when (source) {
-                            HistorySource.All -> Icon(Icons.Outlined.Forum, null, Modifier.size(20.dp), tint = ink)
-                            HistorySource.Jarvis -> JarvisBotIcon(20.dp, if (mono) ink else ai.celiaag.ui.jarvis.Cyan, jarvisTint(mono))
-                            HistorySource.Teams -> TeamsEmblemIcon(20.dp, if (mono) ink else ai.celiaag.ui.teams.TeamsAccent)
-                            is HistorySource.Agent -> AgentLogo(source.kind, Modifier.size(20.dp), monochrome = mono)
+                            HistorySource.All -> Icon(Icons.Outlined.Forum, null, Modifier.size(16.dp), tint = accent)
+                            HistorySource.Jarvis -> JarvisBotIcon(16.dp, accent, jarvisTint(mono))
+                            HistorySource.Teams -> TeamsEmblemIcon(16.dp, accent)
+                            is HistorySource.Agent -> if (source.kind == AgentKind.LOCAL) {
+                                Icon(Icons.Outlined.PhoneAndroid, null, Modifier.size(15.dp), tint = accent)
+                            } else {
+                                AgentLogo(source.kind, Modifier.size(16.dp), monochrome = mono)
+                            }
                         }
                     }
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        source.shortLabel(),
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) readableTint(accent, colors.surface) else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

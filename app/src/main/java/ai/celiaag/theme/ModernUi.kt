@@ -83,9 +83,9 @@ internal object ModernUi {
 
     var details by mutableStateOf(SessionDetails())
         private set
-    var filterRow by mutableStateOf(false)
+    var filterRow by mutableStateOf(true)
         private set
-    var filterRowColors by mutableStateOf(false)
+    var filterRowColors by mutableStateOf(true)
         private set
     var controlChips by mutableStateOf(false)
         private set
@@ -133,8 +133,8 @@ internal object ModernUi {
             projects = prefs.getBoolean("history_projects", false),
             times = prefs.getBoolean("history_times", false)
         )
-        filterRow = prefs.getBoolean("history_filter_row", false)
-        filterRowColors = prefs.getBoolean("history_filter_row_colors", false)
+        filterRow = prefs.getBoolean("history_filter_row", true)
+        filterRowColors = prefs.getBoolean("history_filter_row_colors", true)
         controlChips = prefs.getBoolean("chat_control_chips", false)
         monochromeFilters = prefs.getBoolean("chat_monochrome_filters", false)
         monochromePicker = prefs.getBoolean("chat_monochrome_picker", true)

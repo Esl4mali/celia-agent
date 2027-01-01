@@ -7,6 +7,7 @@ import ai.celiaag.data.teams.ChatLine
 import ai.celiaag.data.teams.Place
 import ai.celiaag.data.teams.TeamChat
 import ai.celiaag.data.teams.TeamCore
+import ai.celiaag.data.teams.TeamTurns
 import ai.celiaag.data.teams.run.FinalText
 import ai.celiaag.domain.model.ChatMessage
 import ai.celiaag.domain.model.Conversation
@@ -16,17 +17,56 @@ import ai.celiaag.ui.chat.forConversation
 import ai.celiaag.ui.components.AppToastHelper
 import ai.celiaag.ui.teams.TeamsNav
 
+internal enum class NewChatCallMode { NONE, DIRECT_DM, GROUP }
+
+internal fun resolveNewChatCall(called: List<String>, hasPriorMessages: Boolean): NewChatCallMode = when {
+    called.isEmpty() -> NewChatCallMode.NONE
+    called.size == 1 && !hasPriorMessages -> NewChatCallMode.DIRECT_DM
+    else -> NewChatCallMode.GROUP
+}
+
 /**
- * "@Colleague …" written in a member's one-to-one chat. That chat belongs to one agent process, which can't speak for
- * another member, so it goes on as a group: same title, the words said so far, and everyone named answers there.
+ * "@Colleague …" written in a member's one-to-one chat, or in any normal / brand-new chat.
+ * In a member's DM, the chat goes on as a group with everyone named.
+ * In an unlinked chat: mentioning one agent in an empty chat starts a direct DM without attaching a composer badge;
+ * mentioning multiple agents (or mentioning inside a chat with prior messages) opens a group chat so everyone named answers.
  */
 internal object DmCall {
     private const val MAX_LINES = 60
     private val c get() = TeamCore
 
-    /** True when [text] named a colleague and was posted in the group (now on screen). */
+    /** True when [text] named one or more agents and was routed to a DM or group (now on screen). */
     fun call(conv: Conversation, text: String): Boolean {
-        val owner = c.memberOfChat(conv.id) ?: return false
+        val owner = c.memberOfChat(conv.id)
+        if (owner == null) {
+            if (c.db.sessionByNative(conv.id) != null) return false
+            val called = ChatRouter.called(text, c.members.value)
+            val prior = c.vm.messages.value.forConversation(conv.id)
+            return when (resolveNewChatCall(called, prior.isNotEmpty())) {
+                NewChatCallMode.NONE -> false
+                NewChatCallMode.DIRECT_DM -> {
+                    val target = c.member(called.first()) ?: return false
+                    TeamTurns.startOnScreen(conv, target, text, newTopic = true, useScreenChoice = false, linkOnFailure = false)
+                    true
+                }
+                NewChatCallMode.GROUP -> {
+                    val id = "c_call_" + conv.id
+                    val old = c.chat(id)
+                    val said = if (prior.isEmpty()) emptyList() else spoken(id, "core", prior)
+                    val title = conv.title.takeIf { it.isNotBlank() && it != "New Chat" && !it.startsWith("◆") }
+                        ?: called.mapNotNull { c.member(it)?.name }.joinToString(", ")
+                    c.db.putChat(old?.copy(memberIds = (old.memberIds + called).distinct())
+                        ?: TeamChat(id = id, kind = ChatKind.GROUP, title = title, memberIds = called, hostId = called.first()))
+                    fresh(said, if (old == null) emptyList() else c.lines(id, 500)).forEach { c.db.addLine(it) }
+                    val folder = conv.workspaceUri.takeIf { it.isNotBlank() }?.let { HostFileUri.toPath(it) }.orEmpty()
+                    if (old == null && folder.isNotBlank()) c.db.addLine(ChatLine(chatId = id, speaker = "core", text = L.teams.teamChat.projectFolder(folder)))
+                    ChatEngine.postUser(id, text)
+                    TeamsNav.openChatInMain(id)
+                    AppToastHelper.showToast(L.teams.teamChat.joinedGroup(called.mapNotNull { c.member(it)?.name }.joinToString(", ")))
+                    true
+                }
+            }
+        }
         if (c.db.sessionByNative(conv.id)?.let { it.place != Place.DM || it.archived } == true) return false
         val called = ChatRouter.called(text, c.members.value) - owner.id
         if (called.isEmpty()) return false

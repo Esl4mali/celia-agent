@@ -19,12 +19,13 @@ internal data class TeamDmHandoff(
     val previousUserId: String?,
     val fromComposer: Boolean = true,
     val nativeId: String? = null,
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    val originAgent: AgentKind = agent
 ) {
     val originId get() = prompt.conversationId
 
     fun owns(chat: Conversation?): Boolean =
-        chat?.agent == agent && (chat.id == originId || chat.id == nativeId)
+        (chat?.id == originId && chat.agent == originAgent) || (chat?.id == nativeId && chat.agent == agent)
 
     fun canOpen(chat: Conversation?, requestId: String): Boolean =
         prompt.id == requestId && nativeId == null && !finished && owns(chat)

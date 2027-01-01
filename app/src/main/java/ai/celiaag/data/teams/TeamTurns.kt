@@ -9,11 +9,16 @@ import ai.celiaag.data.teams.health.MemberHealth
 import ai.celiaag.data.teams.run.FreshChats
 import ai.celiaag.data.teams.run.TurnNotes
 import ai.celiaag.data.teams.run.TurnRunner
+import ai.celiaag.domain.model.ChatMessage
+import ai.celiaag.domain.model.MessageRole
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A member's DM turns (docs/teams/03-conversations.md § DMs): run headlessly by the core, or typed on the chat screen and
@@ -22,6 +27,7 @@ import java.util.UUID
 object TeamTurns {
     private const val TAG = "TeamTurns"
     private val c get() = TeamCore
+    private val screenWatchers = ConcurrentHashMap<String, Job>()
 
     data class TurnReply(val status: String, val text: String, val error: String?, val sessionId: String?, val nativeId: String?, val ms: Long)
 
@@ -267,25 +273,43 @@ object TeamTurns {
         val notes = notesFor(m, row, setup, "The user writes to you in your DM (on screen).", null)
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "in a DM with you")
-        c.scope.launch { watchScreenTurn(m, row, setup, chatId, text) }
+        launchScreenWatcher(m, row, setup, chatId, text, recordOnlyIfSeen = false)
         return PromptExpansion.hidden(notes) + text
+    }
+
+    /** Tracks a retried/regenerated turn on the chat screen so `lastTurnAt`, tokens and life log stay fresh. */
+    fun onScreenRetry(chatId: String?, promptText: String) {
+        if (chatId == null || !c.attached) return
+        val conv = c.vm.currentConversation.value?.takeIf { it.id == chatId } ?: return
+        val stored = c.db.sessionByNative(chatId) ?: return
+        if (stored.agent != conv.agent || stored.archived) return
+        val profile = c.member(stored.memberId) ?: return
+        val dm = stored.place == Place.DM
+        val m = if (dm) c.screenMember(profile, stored.agent) else profile
+        if (stored.agent != m.agentKind) return
+        val row = if (dm && stored.dmChoice != m.talk) stored.copy(dmChoice = m.talk).also(c.db::putSession) else stored
+        val h = MemberHealth.check(c.vm, m, dm = dm)
+        val setup = c.setupFor(m, row.id, h)
+        launchScreenWatcher(m, row, setup, chatId, promptText, recordOnlyIfSeen = true)
     }
 
     /** Publish the prompt before leaving the sending thread. Late callbacks belong only to this draft. */
     internal fun startOnScreen(
         conv: ai.celiaag.domain.model.Conversation, m: Member, text: String, newTopic: Boolean,
-        topicId: String? = null, carryIn: String? = null
+        topicId: String? = null, carryIn: String? = null,
+        useScreenChoice: Boolean = true, linkOnFailure: Boolean = true
     ) {
-        val request = c.vm.beginTeamDm(conv, text, fromComposer = carryIn == null)
+        val request = c.vm.beginTeamDm(conv, text, fromComposer = carryIn == null, targetAgent = m.agentKind)
         c.scope.launch {
             try {
                 val r = runCatching {
-                    dm(m, text, newTopic = newTopic, listed = true, allowGlobal = false, topicId = topicId, carryIn = carryIn, screenChoice = m.talk) { id ->
+                    dm(m, text, newTopic = newTopic, listed = true, allowGlobal = false, topicId = topicId, carryIn = carryIn,
+                        screenChoice = if (useScreenChoice) m.talk else null) { id ->
                         c.vm.openTeamDm(request, id)
                     }
                 }.getOrElse { TurnReply("failed", "", it.message, null, null, 0) }
                 if (r.status == "failed" && r.nativeId == null) {
-                    if (newTopic && carryIn == null && c.vm.currentConversation.value?.id == conv.id) c.linkEmptyChat(conv.id, m.id)
+                    if (linkOnFailure && newTopic && carryIn == null && c.vm.currentConversation.value?.id == conv.id) c.linkEmptyChat(conv.id, m.id)
                     ai.celiaag.ui.components.AppToastHelper.showToast(r.error ?: "${m.name} could not answer", ai.celiaag.ui.components.ChatToastType.ERROR)
                 }
             } finally {
@@ -295,28 +319,45 @@ object TeamTurns {
     }
 
     /** Follows a turn the screen's backend runs (the chat on screen) until it settles, then writes the life log. */
-    private suspend fun watchScreenTurn(m: Member, row: TeamSession, setup: EngineRunner.Setup, chatId: String, asked: String) {
-        val start = System.currentTimeMillis()
-        var seen = false
-        var idleSince = 0L
-        try {
-            while (System.currentTimeMillis() - start < 60 * 60_000L) {
-                delay(1_000)
-                val working = AttentionHub.chats.value[chatId]?.state == AttentionHub.WORKING ||
-                    (c.vm.currentConversation.value?.id == chatId && c.vm.isStreaming.value)
-                if (working) { seen = true; idleSince = 0L; continue }
-                if (!seen && System.currentTimeMillis() - start < 30_000) continue
-                if (idleSince == 0L) idleSince = System.currentTimeMillis()
-                if (!seen || System.currentTimeMillis() - idleSince >= 2_000) break
+    private fun launchScreenWatcher(
+        m: Member, row: TeamSession, setup: EngineRunner.Setup, chatId: String, asked: String,
+        recordOnlyIfSeen: Boolean
+    ) {
+        if (recordOnlyIfSeen && screenWatchers[row.id]?.isActive == true) return
+        lateinit var job: Job
+        job = c.scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                trackScreenTurn(
+                    isWorking = {
+                        AttentionHub.chats.value[chatId]?.state == AttentionHub.WORKING ||
+                            (c.vm.currentConversation.value?.id == chatId && c.vm.isStreaming.value)
+                    },
+                    onStarted = {
+                        if (recordOnlyIfSeen) {
+                            c.turnState[row.id] = 0L
+                            c.setWorking(m.id, "in a DM with you")
+                        }
+                    },
+                    onEnded = { seen ->
+                        if (seen || !recordOnlyIfSeen) {
+                            c.turnState[row.id] = System.currentTimeMillis()
+                            c.setWorking(m.id, null)
+                        }
+                    },
+                    onComplete = {
+                        val msgs = if (c.vm.currentConversation.value?.id == chatId) c.vm.messages.value else emptyList()
+                        val last = msgs.lastOrNull { it.role == MessageRole.ASSISTANT }
+                        val text = last?.let { ai.celiaag.data.teams.run.FinalText.ofRaw(it.content).text }.orEmpty()
+                        afterTurn(m, c.db.session(row.id) ?: row, setup, asked, if (text.isNotBlank()) "done" else "ended", text, null, System.currentTimeMillis(), msgs)
+                    },
+                    recordOnlyIfSeen = recordOnlyIfSeen
+                )
+            } finally {
+                screenWatchers.remove(row.id, job)
             }
-        } finally {
-            c.turnState[row.id] = System.currentTimeMillis()
-            c.setWorking(m.id, null)
         }
-        val msgs = if (c.vm.currentConversation.value?.id == chatId) c.vm.messages.value else emptyList()
-        val last = msgs.lastOrNull { it.role == ai.celiaag.domain.model.MessageRole.ASSISTANT }
-        val text = last?.let { ai.celiaag.data.teams.run.FinalText.ofRaw(it.content).text }.orEmpty()
-        afterTurn(m, c.db.session(row.id) ?: row, setup, asked, if (text.isNotBlank()) "done" else "ended", text, null, System.currentTimeMillis(), msgs)
+        screenWatchers[row.id] = job
+        job.start()
     }
 
     private fun clip(s: String, max: Int): String {
@@ -328,4 +369,55 @@ object TeamTurns {
     private fun topicName(s: TeamSession): String =
         c.vm.allConversations.value.firstOrNull { it.id == s.nativeChatId }?.title?.takeIf { it.isNotBlank() && it != "New Chat" }
             ?: "started ${java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.US).format(java.util.Date(s.createdAt))}"
+}
+
+/** User prompt behind a retried message (the message itself if USER, else the preceding USER message). */
+internal fun retryPromptText(messages: List<ChatMessage>, messageId: String): String {
+    val index = messages.indexOfFirst { it.id == messageId }
+    val userMsg = if (index >= 0) {
+        val target = messages[index]
+        if (target.role == MessageRole.USER) target
+        else messages.take(index).lastOrNull { it.role == MessageRole.USER }
+    } else null
+    val raw = (userMsg ?: messages.lastOrNull { it.role == MessageRole.USER })?.content.orEmpty()
+    return PromptExpansion.collapse(raw).trim().ifBlank { "retried message" }
+}
+
+/** Watches an on-screen turn until it settles; when [recordOnlyIfSeen], skips lifecycle hooks if no work started. */
+internal suspend fun trackScreenTurn(
+    isWorking: () -> Boolean,
+    onStarted: () -> Unit = {},
+    onEnded: (seen: Boolean) -> Unit = {},
+    onComplete: () -> Unit = {},
+    recordOnlyIfSeen: Boolean = false,
+    startGraceMs: Long = 30_000L,
+    settleMs: Long = 2_000L,
+    maxMs: Long = 60 * 60_000L,
+    pollMs: (seen: Boolean) -> Long = { seen -> if (seen || !recordOnlyIfSeen) 1_000L else 300L },
+    now: () -> Long = System::currentTimeMillis,
+    sleep: suspend (Long) -> Unit = { delay(it) }
+): Boolean {
+    val start = now()
+    var seen = false
+    var idleSince = 0L
+    try {
+        while (now() - start < maxMs) {
+            sleep(pollMs(seen))
+            if (isWorking()) {
+                if (!seen) onStarted()
+                seen = true
+                idleSince = 0L
+                continue
+            }
+            val current = now()
+            if (!seen && current - start < startGraceMs) continue
+            if (idleSince == 0L) idleSince = current
+            if (!seen || current - idleSince >= settleMs) break
+        }
+    } finally {
+        onEnded(seen)
+    }
+    if (recordOnlyIfSeen && !seen) return false
+    onComplete()
+    return true
 }

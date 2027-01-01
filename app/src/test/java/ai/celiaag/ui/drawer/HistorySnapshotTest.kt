@@ -157,4 +157,13 @@ class HistorySnapshotTest {
         assertEquals(1, tomorrow.rows.index("sec_YESTERDAY"))
         assertSame(today.rows["c0"], tomorrow.rows["c0"])
     }
+
+    @Test fun tappingActiveEngineFilterTogglesBackToAll() {
+        val claude = HistorySource.Agent(AgentKind.CLAUDE)
+        val codex = HistorySource.Agent(AgentKind.CODEX)
+        assertEquals(claude, nextHistorySource(HistorySource.All, claude))
+        assertEquals(HistorySource.All, nextHistorySource(claude, claude))
+        assertEquals(codex, nextHistorySource(claude, codex))
+        assertEquals(HistorySource.All, nextHistorySource(HistorySource.All, HistorySource.All))
+    }
 }

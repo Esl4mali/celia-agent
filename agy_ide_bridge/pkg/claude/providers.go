@@ -187,8 +187,12 @@ func (m *Manager) providerSettingsFile(p Provider, model string) (string, error)
 	if small == "" {
 		small = model
 	}
+	baseURL := p.BaseURL
+	if m.ProxyWrapURL != nil {
+		baseURL = m.ProxyWrapURL(baseURL)
+	}
 	env := map[string]string{
-		"ANTHROPIC_BASE_URL":             p.BaseURL,
+		"ANTHROPIC_BASE_URL":             baseURL,
 		"ANTHROPIC_MODEL":                model,
 		"ANTHROPIC_DEFAULT_SONNET_MODEL": model,
 		"ANTHROPIC_DEFAULT_OPUS_MODEL":   model,

@@ -168,7 +168,8 @@ object MemoryBridgeClient {
         mode: String = "auto",
         turn: Int = 1,
         memorySent: Boolean = false,
-        sentSkills: List<String> = emptyList()
+        sentSkills: List<String> = emptyList(),
+        chatId: String? = null
     ): Result<ContextPayload> {
         val http = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         val body = JSONObject()
@@ -176,6 +177,7 @@ object MemoryBridgeClient {
             .put("limit", limit).put("history", history).put("mode", mode)
             .put("turn", turn).put("memory_sent", memorySent)
             .put("sent_skills", JSONArray(sentSkills))
+        if (!chatId.isNullOrBlank()) body.put("chat_id", chatId)
         return post("/context", body, http).mapCatching { resp ->
             ContextPayload(
                 text = resp["text"]?.jsonPrimitive?.contentOrNull.orEmpty(),

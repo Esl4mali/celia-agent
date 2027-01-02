@@ -47,6 +47,7 @@ import (
 	"gemini-server/pkg/skillengine"
 	"gemini-server/pkg/term"
 	"gemini-server/pkg/termuxmirrors"
+	"gemini-server/pkg/tokenopt"
 	"gemini-server/pkg/ws"
 )
 
@@ -634,8 +635,45 @@ func run(options devicelink.Options, args []string) int {
 	skillEng := skillengine.New(cfg.HomeDir)
 	mux.Handle("/api/skill-engine/", skillEng)
 
+	// Token Optimizer: Caveman output guidance, loopback CCR compression proxy, loop guard & project error learning
+	tokenOpt := tokenopt.New(cfg.HomeDir)
+	if err := tokenOpt.StartProxy(); err != nil {
+		log.Printf("[token-opt] loopback proxy disabled: %v", err)
+	}
+	defer tokenOpt.Close()
+	mux.Handle("/api/token-opt/", tokenOpt)
+	if claudeMgr != nil {
+		claudeMgr.ProxyAnthropicURL = tokenOpt.AnthropicURL
+		claudeMgr.ProxyWrapURL = tokenOpt.WrapCustomURL
+	}
+	if codexMgr != nil {
+		codexMgr.ProxyOpenAIURL = tokenOpt.OpenAIURL
+		codexMgr.ProxyWrapURL = tokenOpt.WrapCustomURL
+	}
+	if openCodeMgr != nil {
+		openCodeMgr.ProxyAnthropicURL = tokenOpt.AnthropicURL
+		openCodeMgr.ProxyOpenAIURL = tokenOpt.OpenAIURL
+		openCodeMgr.ProxyWrapURL = tokenOpt.WrapCustomURL
+	}
+
 	// Agent memory: memory files and chat history the agents read (~/.celia/memory), shared by every agent
 	memMgr := memory.NewManager(cfg.HomeDir)
+	memMgr.TokenOptHook = func(in memory.TokenOptInput) memory.TokenOptOutput {
+		r := tokenOpt.ContextGuidance(tokenopt.ContextInput{
+			Project: in.Project,
+			ChatID:  in.ChatID,
+			Message: in.Message,
+			Turn:    in.Turn,
+			Quick:   in.Quick,
+			Mode:    in.Mode,
+		})
+		return memory.TokenOptOutput{
+			CavemanLine:  r.CavemanLine,
+			ProjectHints: r.ProjectHints,
+			LoopWarning:  r.LoopWarning,
+		}
+	}
+	memMgr.OnSessionSync = tokenOpt.ObserveSession
 	memMgr.SkillRouter = func(in memory.SkillRouteInput) memory.SkillRouteResult {
 		r := skillEng.Route(skillengine.RouteInput{
 			Message:      in.Message,

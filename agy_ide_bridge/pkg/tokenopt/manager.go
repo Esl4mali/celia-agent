@@ -18,15 +18,17 @@ type persistedState struct {
 	Stats  Stats  `json:"stats"`
 }
 
-// Manager coordinates Caveman guidance, Headroom-style CCR compression, and TokenEconomizer experience guards.
+// Manager coordinates Caveman guidance, Headroom-style CCR compression/proxy, and TokenEconomizer experience guards.
 type Manager struct {
 	home           string
 	statePath      string
 	mu             sync.Mutex
 	cfg            Config
 	stats          Stats
+	lastStatsSave  time.Time
 	ccr            *CCRStore
 	exp            *Experience
+	proxy          *Proxy
 	ConfiguredMCPs func() []string
 }
 
@@ -41,6 +43,74 @@ func New(home string) *Manager {
 	}
 	m.loadLocked()
 	return m
+}
+
+// StartProxy starts the loopback-only compression proxy on an ephemeral localhost port.
+func (m *Manager) StartProxy() error {
+	m.mu.Lock()
+	if m.proxy != nil {
+		m.mu.Unlock()
+		return nil
+	}
+	p := newProxy(m)
+	m.proxy = p
+	m.mu.Unlock()
+	if err := p.start(); err != nil {
+		m.mu.Lock()
+		m.proxy = nil
+		m.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+// Close shuts down the loopback compression proxy and flushes stats.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	p := m.proxy
+	m.proxy = nil
+	m.saveLocked()
+	m.mu.Unlock()
+	if p != nil {
+		p.close()
+	}
+}
+
+// AnthropicURL returns the proxy URL for Anthropic /v1/messages when enabled and listening.
+func (m *Manager) AnthropicURL() string {
+	m.mu.Lock()
+	p := m.proxy
+	m.mu.Unlock()
+	return p.anthropicURL()
+}
+
+// OpenAIURL returns the proxy URL for OpenAI /v1/responses and /chat/completions when enabled and listening.
+func (m *Manager) OpenAIURL() string {
+	m.mu.Lock()
+	p := m.proxy
+	m.mu.Unlock()
+	return p.openAIURL()
+}
+
+// WrapCustomURL returns a proxy URL targeting an allowlisted non-loopback provider base URL.
+func (m *Manager) WrapCustomURL(baseURL string) string {
+	m.mu.Lock()
+	p := m.proxy
+	m.mu.Unlock()
+	return p.wrapCustomURL(baseURL)
+}
+
+func (m *Manager) recordProxyStats(requests, compressed, savedTokens int) {
+	m.mu.Lock()
+	m.stats.ProxyRequests += requests
+	m.stats.ToolOutputsCompressed += compressed
+	m.stats.TokensSavedProxy += savedTokens
+	m.stats.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	if time.Since(m.lastStatsSave) >= statsFlushInterval {
+		m.lastStatsSave = time.Now()
+		m.saveLocked()
+	}
+	m.mu.Unlock()
 }
 
 func (m *Manager) loadLocked() {
@@ -144,12 +214,19 @@ func (m *Manager) Status() StatusResponse {
 	cfg := m.cfg
 	st := m.stats
 	st.CCRStored = ccrCount
+	proxyListening := m.proxy != nil && m.proxy.addr != ""
+	proxyAddr := ""
+	if proxyListening {
+		proxyAddr = m.proxy.addr
+	}
 	m.mu.Unlock()
 
 	return StatusResponse{
 		Success:          true,
 		Config:           cfg,
 		Stats:            st,
+		ProxyListening:   proxyListening,
+		ProxyAddr:        proxyAddr,
 		ProjectTipsCount: tipsCount,
 		UnusedTools:      unused,
 	}

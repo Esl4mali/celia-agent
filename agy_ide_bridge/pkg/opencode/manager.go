@@ -47,6 +47,11 @@ type Manager struct {
 	// BinPath is the --opencode-bin flag ("" = look it up).
 	BinPath string
 
+	// Optional loopback token-optimizer proxy hooks.
+	ProxyAnthropicURL func() string
+	ProxyOpenAIURL    func() string
+	ProxyWrapURL      func(string) string
+
 	// Remember a bounded set of exits to reject late tool results. Guarded by mu.
 	recentExits [64]string
 	exitIndex   int
@@ -208,6 +213,16 @@ func (m *Manager) command(ctx context.Context, bin string, args ...string) (*exe
 	}
 	cmd.Env = env
 	return cmd, nil
+}
+
+func envHasKey(env []string, key string) bool {
+	prefix := key + "="
+	for _, e := range env {
+		if strings.HasPrefix(e, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // Version runs `opencode --version` (cached until the binary changes).
@@ -383,6 +398,16 @@ func (m *Manager) start() error {
 		"OPENCODE_CONFIG="+m.configPath(),
 		"OPENCODE_DISABLE_AUTOUPDATE=1",
 	)
+	if m.ProxyAnthropicURL != nil && !envHasKey(cmd.Env, "ANTHROPIC_BASE_URL") {
+		if u := m.ProxyAnthropicURL(); u != "" {
+			cmd.Env = append(cmd.Env, "ANTHROPIC_BASE_URL="+u)
+		}
+	}
+	if m.ProxyOpenAIURL != nil && !envHasKey(cmd.Env, "OPENAI_BASE_URL") {
+		if u := m.ProxyOpenAIURL(); u != "" {
+			cmd.Env = append(cmd.Env, "OPENAI_BASE_URL="+u)
+		}
+	}
 	procgroup.Setup(cmd)
 	out, err := cmd.StdoutPipe()
 	if err != nil {

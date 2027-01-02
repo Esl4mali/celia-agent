@@ -222,7 +222,11 @@ func (m *Manager) writeConfig() error {
 		} else if p.Kind == KindOpenAIResponses {
 			pkg = "@opencode/ai/providers/openai-compatible/responses"
 		}
-		settings := map[string]interface{}{"baseURL": strings.TrimRight(p.BaseURL, "/")}
+		baseURL := strings.TrimRight(p.BaseURL, "/")
+		if m.ProxyWrapURL != nil {
+			baseURL = m.ProxyWrapURL(baseURL)
+		}
+		settings := map[string]interface{}{"baseURL": baseURL}
 		if p.APIKey != "" {
 			settings["apiKey"] = p.APIKey
 		} else {

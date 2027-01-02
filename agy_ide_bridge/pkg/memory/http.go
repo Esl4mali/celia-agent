@@ -62,16 +62,22 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		req.tail = route == "sync-tail"
 		res, err := m.Sync(req)
 		if err == nil && len(req.Turns) > 0 {
-			var userMsgs []string
+			var userMsgs, allTexts []string
 			for _, t := range req.Turns {
-				if t.Role == "user" {
-					if txt := strings.TrimSpace(t.content()); txt != "" {
+				if txt := strings.TrimSpace(t.content()); txt != "" {
+					allTexts = append(allTexts, txt)
+					if t.Role == "user" {
 						userMsgs = append(userMsgs, txt)
 					}
 				}
 			}
+			proj := normPath(req.Project)
+			cid := strings.TrimSpace(req.ChatID)
 			if len(userMsgs) > 0 && !testing.Testing() {
-				go m.ObserveChat(normPath(req.Project), strings.ToLower(strings.TrimSpace(req.Agent)), strings.TrimSpace(req.ChatID), req.Title, userMsgs)
+				go m.ObserveChat(proj, strings.ToLower(strings.TrimSpace(req.Agent)), cid, req.Title, userMsgs)
+			}
+			if len(allTexts) > 0 && m.OnSessionSync != nil && !testing.Testing() {
+				go m.OnSessionSync(proj, cid, allTexts)
 			}
 		}
 		reply(w, map[string]interface{}{"applied": res.Applied, "history_file": res.HistoryFile, "need_full": res.NeedFull, "anchor_id": res.AnchorID, "revision": res.Revision, "replace": res.Replace}, err)

@@ -618,6 +618,9 @@ func (m *Manager) rewriteRequest(ctx context.Context, p *process, method string,
 		if pr.OfficialClient && ua == "" {
 			ua = m.officialUserAgent()
 		}
+		if m.ProxyWrapURL != nil {
+			pr.BaseURL = m.ProxyWrapURL(pr.BaseURL)
+		}
 		def := providerDef(pr, defIdle, ua)
 		provs[providerPrefix+pr.ID] = def
 		if pr.ConfigID != "" {

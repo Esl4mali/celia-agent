@@ -154,6 +154,10 @@ type Manager struct {
 	// BinPath is the --codex-bin flag ("" = look it up).
 	BinPath string
 
+	// Optional loopback token-optimizer proxy hooks.
+	ProxyOpenAIURL func() string
+	ProxyWrapURL   func(string) string
+
 	mu       sync.Mutex
 	proc     *process
 	gen      int64
@@ -313,6 +317,26 @@ func (m *Manager) command(ctx context.Context, bin string, args ...string) *exec
 	return cmd
 }
 
+func envHasKey(env []string, key string) bool {
+	prefix := key + "="
+	for _, e := range env {
+		if strings.HasPrefix(e, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func envNonEmpty(env []string, key string) bool {
+	prefix := key + "="
+	for _, e := range env {
+		if strings.HasPrefix(e, prefix) && len(e) > len(prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // Version runs `codex --version` (cached until the binary changes).
 func (m *Manager) Version(bin string) string {
 	fi, err := os.Stat(bin)
@@ -433,6 +457,11 @@ func (m *Manager) start() (*process, error) {
 	cmd := m.command(context.Background(), bin, "app-server", "--listen", "stdio://")
 	if err := phoneenv.Apply(cmd, "CODEX"); err != nil {
 		return nil, err
+	}
+	if m.ProxyOpenAIURL != nil && envNonEmpty(cmd.Env, "OPENAI_API_KEY") && !envHasKey(cmd.Env, "OPENAI_BASE_URL") {
+		if u := m.ProxyOpenAIURL(); u != "" {
+			cmd.Env = append(cmd.Env, "OPENAI_BASE_URL="+u)
+		}
 	}
 	dir := m.WorkspaceDir
 	if fi, err := os.Stat(dir); dir == "" || err != nil || !fi.IsDir() {

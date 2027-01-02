@@ -86,6 +86,10 @@ type Manager struct {
 
 	// subagentParents: subagent chat id → the session that ran it (see subagentParent)
 	subagentParents sync.Map
+
+	// Optional loopback token-optimizer proxy hooks.
+	ProxyAnthropicURL func() string
+	ProxyWrapURL      func(string) string
 }
 
 func NewManager(homeDir, defaultCwd, customBin string) *Manager {
@@ -102,6 +106,16 @@ func NewManager(homeDir, defaultCwd, customBin string) *Manager {
 	go m.reapLoop()
 	go m.trimInlineMedia()
 	return m
+}
+
+func envHasKey(env []string, key string) bool {
+	prefix := key + "="
+	for _, e := range env {
+		if strings.HasPrefix(e, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // ResolveBinary finds the `claude` executable.
@@ -454,6 +468,10 @@ func (s *Session) spawnLocked() error {
 		if mem := filepath.Join(home, ".celia", "memory"); os.MkdirAll(mem, 0o700) == nil {
 			args = append(args, "--add-dir", mem)
 		}
+		// Compressed tool-output originals (CCR): Claude can read them when it needs full raw output
+		if ccr := filepath.Join(home, ".celia", "ccr"); os.MkdirAll(ccr, 0o700) == nil {
+			args = append(args, "--add-dir", ccr)
+		}
 	}
 	if s.opts.Crew != nil {
 		crew, err := s.mgr.crewArgs(s.ID, s.opts.Crew)
@@ -504,6 +522,13 @@ func (s *Session) spawnLocked() error {
 	cmd.Env = os.Environ()
 	if err := phoneenv.Apply(cmd, "CLAUDE"); err != nil {
 		return err
+	}
+	if !customProvider && s.mgr.ProxyAnthropicURL != nil {
+		if _, env := s.mgr.settingsEndpoint(); env == nil && !envHasKey(cmd.Env, "ANTHROPIC_BASE_URL") {
+			if u := s.mgr.ProxyAnthropicURL(); u != "" {
+				cmd.Env = append(cmd.Env, "ANTHROPIC_BASE_URL="+u)
+			}
+		}
 	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

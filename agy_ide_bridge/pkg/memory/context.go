@@ -20,6 +20,7 @@ const (
 // ContextRequest asks for the memory text of a chat's first message (or delta expansion on follow-up turns).
 type ContextRequest struct {
 	Project    string   `json:"project"` // the chat's project path ("" when it has none)
+	ChatID     string   `json:"chat_id,omitempty"`
 	Agent      string   `json:"agent"`
 	Message    string   `json:"message"` // what the user typed: ranks the memories
 	Limit      int      `json:"limit"`   // how many memories to list besides the "always" ones
@@ -114,6 +115,22 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 		}
 		if wantsMemorySaveHint(req.Message) {
 			sections = append(sections, savingMemoryBlock(dir != ""))
+		}
+		if m.TokenOptHook != nil {
+			to := m.TokenOptHook(TokenOptInput{
+				Project: project,
+				ChatID:  strings.TrimSpace(req.ChatID),
+				Message: req.Message,
+				Turn:    req.Turn,
+				Quick:   quick,
+				Mode:    mode,
+			})
+			if to.LoopWarning != "" {
+				sections = append(sections, to.LoopWarning)
+			}
+			if len(to.ProjectHints) > 0 {
+				sections = append(sections, "### Learned project notes\n- "+strings.Join(to.ProjectHints, "\n- "))
+			}
 		}
 		if len(sections) == 0 {
 			return res
@@ -308,6 +325,24 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 		if skills := m.AutoSkillsContextSection(quick); skills != "" {
 			b.WriteString("\n")
 			b.WriteString(skills)
+		}
+	}
+	if turn1 && m.TokenOptHook != nil {
+		to := m.TokenOptHook(TokenOptInput{
+			Project: project,
+			ChatID:  strings.TrimSpace(req.ChatID),
+			Message: req.Message,
+			Turn:    req.Turn,
+			Quick:   quick,
+			Mode:    mode,
+		})
+		if to.CavemanLine != "" {
+			b.WriteString("\n")
+			b.WriteString(to.CavemanLine)
+		}
+		if len(to.ProjectHints) > 0 {
+			b.WriteString("\n### Learned project notes\n- ")
+			b.WriteString(strings.Join(to.ProjectHints, "\n- "))
 		}
 	}
 	res.Text = b.String()

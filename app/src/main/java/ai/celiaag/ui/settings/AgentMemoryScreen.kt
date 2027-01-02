@@ -143,6 +143,7 @@ private fun SmartSkillsEngineCard() {
     val muted = colors.onSurfaceVariant
     val smartMode by SkillEngineClient.mode.collectAsState()
     val engine by SkillEngineClient.status.collectAsState()
+    val tokenOpt by SkillEngineClient.tokenOptStatus.collectAsState()
     var pack by remember { mutableStateOf<DefaultSkillsPackResponse?>(null) }
     var busy by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
@@ -150,14 +151,16 @@ private fun SmartSkillsEngineCard() {
 
     LaunchedEffect(Unit) {
         SkillEngineClient.refresh()
+        SkillEngineClient.refreshTokenOpt()
         AgentSkillsClient.defaultPackStatus().onSuccess { pack = it }
     }
 
     val p = pack
     val e = engine
+    val to = tokenOpt
     val allInstalled = p != null && p.total > 0 && p.installed >= p.total
     val working = busy || (p?.running == true)
-    val saved = e?.stats?.rawTokensAvoided ?: 0
+    val saved = (e?.stats?.rawTokensAvoided ?: 0) + (to?.stats?.tokensSavedProxy ?: 0)
     val turns = e?.stats?.turnsRouted ?: 0
     val readyLabel = if (p != null) "${p.installed}/${p.total}" else if (e != null) "${e.installedCount}/${e.totalCatalog}" else "—"
 
@@ -260,6 +263,43 @@ private fun SmartSkillsEngineCard() {
                 )
             }
 
+            if (to != null) {
+                if (to.stats.proxyRequests > 0 || to.stats.loopsRedirected > 0 || to.stats.projectTipsLearned > 0) {
+                    Text(
+                        "Proxy: ~${SkillEngineClient.formatSavedTokens(to.stats.tokensSavedProxy)} saved · ${to.stats.toolOutputsCompressed} compressed · ${to.stats.loopsRedirected} loops caught",
+                        fontSize = 11.5.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                SettingsSwitch(
+                    title = "Caveman Concise Output",
+                    checked = to.config.cavemanOutput,
+                    onChange = { on -> scope.launch { SkillEngineClient.updateTokenOptConfig(cavemanOutput = on) } },
+                    hint = "Answer first, zero filler; keeps language, code, paths and errors exact",
+                    horizontalPadding = 0.dp
+                )
+                SettingsSwitch(
+                    title = "Local Tool Compression Proxy (CCR)",
+                    checked = to.config.proxyEnabled,
+                    onChange = { on -> scope.launch { SkillEngineClient.updateTokenOptConfig(proxyEnabled = on) } },
+                    hint = if (to.proxyListening) "Cache-safe loopback proxy active; full originals saved locally" else "Compresses oversized tool outputs with local CCR recovery",
+                    horizontalPadding = 0.dp
+                )
+                SettingsSwitch(
+                    title = "Failure-Loop Guard & Repo Learning",
+                    checked = to.config.loopGuard && to.config.learnErrors,
+                    onChange = { on -> scope.launch { SkillEngineClient.updateTokenOptConfig(loopGuard = on, learnErrors = on) } },
+                    hint = "Redirects repeated error loops and saves recurring project fixes (0 LLM tokens)",
+                    horizontalPadding = 0.dp
+                )
+                if (to.unusedTools.isNotEmpty()) {
+                    Text(
+                        "Unused MCPs (5+ sessions): ${to.unusedTools.joinToString(", ")}",
+                        fontSize = 11.5.sp, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             if (p != null && p.conflicts.isNotEmpty()) {
                 Text(
                     "Conflicts detected: ${p.conflicts.joinToString(", ")}",
@@ -304,10 +344,15 @@ private fun SmartSkillsEngineCard() {
                         fontSize = 12.5.sp
                     )
                 }
-                if (turns > 0) {
+                if (turns > 0 || (to?.stats?.proxyRequests ?: 0) > 0) {
                     TextButton(
                         modifier = Modifier.heightIn(min = 48.dp),
-                        onClick = { scope.launch { SkillEngineClient.resetStats() } }
+                        onClick = {
+                            scope.launch {
+                                SkillEngineClient.resetStats()
+                                SkillEngineClient.resetTokenOptStats()
+                            }
+                        }
                     ) { Text("Reset Stats", fontSize = 12.sp) }
                 }
             }

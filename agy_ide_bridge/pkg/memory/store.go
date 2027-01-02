@@ -130,10 +130,29 @@ type SkillRouteResult struct {
 	RawTokensAvoided int
 }
 
+// TokenOptInput passes prompt metadata to the Caveman/LoopGuard/ProjectTips hook.
+type TokenOptInput struct {
+	Project string
+	ChatID  string
+	Message string
+	Turn    int
+	Quick   bool
+	Mode    string
+}
+
+// TokenOptOutput carries concise token-optimization guidance blocks.
+type TokenOptOutput struct {
+	CavemanLine  string
+	ProjectHints []string
+	LoopWarning  string
+}
+
 type Manager struct {
-	root        string // ~/.celia/memory
-	statePath   string // ~/.celia_bridge/memory/state.json
-	SkillRouter func(SkillRouteInput) SkillRouteResult
+	root          string // ~/.celia/memory
+	statePath     string // ~/.celia_bridge/memory/state.json
+	SkillRouter   func(SkillRouteInput) SkillRouteResult
+	TokenOptHook  func(TokenOptInput) TokenOptOutput
+	OnSessionSync func(project, chatID string, texts []string)
 
 	mu           sync.Mutex
 	st           *state

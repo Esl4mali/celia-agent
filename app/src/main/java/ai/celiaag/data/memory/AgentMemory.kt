@@ -185,7 +185,8 @@ object AgentMemory {
             mode = _smartMode.value,
             turn = if (isFirstTurn) 1 else 2,
             memorySent = !isFirstTurn,
-            sentSkills = if (isFirstTurn) emptyList() else sentSkillsOf(chatId)
+            sentSkills = if (isFirstTurn) emptyList() else sentSkillsOf(chatId),
+            chatId = chatId
         ).onSuccess { payload ->
             recordSentSkills(chatId, payload.matchedSkills)
         }.onFailure { android.util.Log.w("AgentMemory", "no memory text for this message: ${it.message}") }

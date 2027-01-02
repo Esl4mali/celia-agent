@@ -1093,8 +1093,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         val conv = currentConversation.value
         val hasEarlier = messages.value.any { m -> m.role == MessageRole.USER }
-        val needsInitial = ai.celiaag.data.memory.AgentMemory.wants(conv.agent, chatId, hasEarlier)
-        val needsExpand = !needsInitial && ai.celiaag.data.memory.AgentMemory.wantsFollowUpExpansion(conv.agent, content)
+        val needsInitial = ai.celiaag.data.memory.AgentMemory.wants(conv?.agent, chatId, hasEarlier)
+        val needsExpand = !needsInitial && ai.celiaag.data.memory.AgentMemory.wantsFollowUpExpansion(conv?.agent, content)
         // (not an Antigravity cloud chat: it runs in Google's cloud and cannot read the memory files)
         if (!normal || conv == null || conv.cloudProjectId != null || (!needsInitial && !needsExpand)) {
             send(null)

@@ -63,31 +63,31 @@ type catalogSkill struct {
 
 var curatedSkills = []catalogSkill{
 	{
-		ID:          "beginner-coach",
-		Name:        "Step-by-Step Guide",
-		Category:    "Coaching",
-		Description: "Explains decisions in plain language, avoids heavy jargon, and suggests clear next steps.",
-		ForBeginner: true,
-		Reason:      "Helps non-technical or newer users work smoothly with clear guidance and proactive suggestions.",
-		SkillBody:   "---\nname: beginner-coach\ndescription: Guide users clearly without unnecessary jargon and always suggest practical next steps.\n---\n# Step-by-Step Guide\n\n- Explain what you are doing in simple, everyday language.\n- Before big changes, present 2–3 clear choices with a recommended default.\n- After finishing a task, suggest 1–2 helpful next improvements the user might want.\n",
+		ID:          "ponytail",
+		Name:        "Ponytail (Minimal Code)",
+		Category:    "Coding",
+		Description: "Smallest complete change with zero bloat and concise human-readable replies.",
+		Domains:     []string{"backend", "android", "web", "automation", "python"},
+		Reason:      "Keeps edits minimal, clean, and easy to review across every coding task.",
+		SkillBody:   "---\nname: ponytail\ndescription: Smallest complete change that solves the task with zero bloat.\n---\n# Ponytail\n\nSolve the whole problem with the least new code. End with skipped checks and key risks.\n",
 	},
 	{
-		ID:          "frontend-design",
-		Name:        "Modern UI & Web Design",
+		ID:          "ui-ux-pro-max",
+		Name:        "UI/UX Pro Max",
 		Category:    "Design",
-		Description: "Builds clean, responsive web pages and polished UI layouts with strong visual hierarchy.",
-		Domains:     []string{"web", "ui-design"},
-		Reason:      "You frequently work on websites and UI improvements.",
-		SkillBody:   "---\nname: frontend-design\ndescription: Design clean, responsive, modern interfaces with consistent spacing, typography, and dark/light support.\n---\n# Modern UI & Web Design\n\n- Prioritize visual clarity, clean spacing, responsive breakpoints, and accessible contrast.\n- Keep layouts uncluttered and test both mobile and desktop widths.\n",
+		Description: "Searchable visual design systems: palettes, font pairings, UX rules, and stacks.",
+		Domains:     []string{"web", "ui-design", "android"},
+		Reason:      "You frequently build and refine web and mobile interfaces.",
+		SkillBody:   "---\nname: ui-ux-pro-max\ndescription: Plan visual systems, palettes, typography, and UX patterns.\n---\n# UI/UX Pro Max\n\nUse structured visual hierarchy, palettes, font pairings, and stack guidelines.\n",
 	},
 	{
-		ID:          "android-mobile",
-		Name:        "Android & Jetpack Compose",
-		Category:    "Mobile",
-		Description: "Best practices for Kotlin, Jetpack Compose UI polish, Gradle builds, and Android releases.",
-		Domains:     []string{"android", "mobile"},
-		Reason:      "You actively build and customize Android apps.",
-		SkillBody:   "---\nname: android-mobile\ndescription: Best practices for Android, Kotlin, Jetpack Compose, and clean mobile UX.\n---\n# Android & Jetpack Compose\n\n- Keep Compose recompositions minimal with remember/derivedStateOf.\n- Respect Material 3 theming, RTL/Arabic layouts, and compact mobile screen widths.\n",
+		ID:          "impeccable",
+		Name:        "Impeccable UI Craft",
+		Category:    "Design",
+		Description: "Craft floor, audit, critique, and polish before shipping interfaces.",
+		Domains:     []string{"web", "ui-design"},
+		Reason:      "Catches spacing, contrast, hierarchy, and polish issues before shipping UI.",
+		SkillBody:   "---\nname: impeccable\ndescription: Audit, critique, and polish frontend interfaces before shipping.\n---\n# Impeccable\n\nReview hierarchy, contrast, spacing, edge states, and mobile/desktop fit before shipping.\n",
 	},
 	{
 		ID:          "systematic-debugging",
@@ -96,45 +96,73 @@ var curatedSkills = []catalogSkill{
 		Description: "Finds root causes methodically before applying minimal, verified fixes.",
 		Domains:     []string{"debugging", "backend", "android", "web"},
 		Reason:      "Speeds up diagnosing build errors, crashes, and unexpected behavior.",
-		SkillBody:   "---\nname: systematic-debugging\ndescription: Identify root causes with evidence before making fixes.\n---\n# Systematic Debugging\n\n- Reproduce or inspect exact error logs before changing code.\n- Fix the underlying root cause instead of patching symptoms.\n- Verify the fix with fresh test or build output.\n",
+		SkillBody:   "---\nname: systematic-debugging\ndescription: Identify root causes with evidence before making fixes.\n---\n# Systematic Debugging\n\n- Inspect exact error logs before changing code.\n- Fix the root cause instead of patching symptoms.\n",
+	},
+	{
+		ID:          "test-driven-development",
+		Name:        "Test-Driven Development",
+		Category:    "Quality",
+		Description: "Writes focused tests first so features and bug fixes stay reliable.",
+		Domains:     []string{"debugging", "backend", "android"},
+		Reason:      "Prevents regressions when modifying core logic or fixing bugs.",
+		SkillBody:   "---\nname: test-driven-development\ndescription: Write focused failing tests before implementing features or bugfixes.\n---\n# Test-Driven Development\n\nWrite a minimal failing test first, make it pass, then refactor cleanly.\n",
+	},
+	{
+		ID:          "verification-before-completion",
+		Name:        "Verification Before Completion",
+		Category:    "Quality",
+		Description: "Requires fresh test/build output before claiming work is done or fixed.",
+		Domains:     []string{"git", "devops", "debugging"},
+		Reason:      "Ensures releases and fixes are backed by fresh verification output.",
+		SkillBody:   "---\nname: verification-before-completion\ndescription: Run fresh verification commands before claiming success or pushing.\n---\n# Verification Before Completion\n\nAlways verify with fresh command output before stating something is fixed or complete.\n",
+	},
+	{
+		ID:          "brainstorming",
+		Name:        "Brainstorming",
+		Category:    "Workflow",
+		Description: "Clarifies goals, constraints, and options before building new features.",
+		Domains:     []string{"planning", "product"},
+		ForBeginner: true,
+		Reason:      "Turns ideas into clear decisions before writing code.",
+		SkillBody:   "---\nname: brainstorming\ndescription: Clarify intent, trade-offs, and design options before creative or feature work.\n---\n# Brainstorming\n\nClarify goals, constraints, and concrete options before writing code.\n",
 	},
 	{
 		ID:          "writing-plans",
-		Name:        "Project Planner",
+		Name:        "Writing Plans",
 		Category:    "Workflow",
-		Description: "Breaks multi-step ideas into clear, phased plans with cost and risk estimates.",
+		Description: "Breaks multi-step ideas into clear, verifiable implementation steps.",
 		Domains:     []string{"planning", "product", "architecture"},
 		ForBeginner: true,
 		Reason:      "Turns big product ideas into clear, manageable steps before writing code.",
-		SkillBody:   "---\nname: writing-plans\ndescription: Break multi-step features into small, clear milestones before implementation.\n---\n# Project Planner\n\n- Clarify goals and constraints first.\n- Present small, independently verifiable milestones.\n- Highlight trade-offs and the simplest starting path.\n",
+		SkillBody:   "---\nname: writing-plans\ndescription: Break multi-step features into small, clear milestones before implementation.\n---\n# Writing Plans\n\nPresent small, independently verifiable milestones before editing code.\n",
 	},
 	{
-		ID:          "git-workflow",
-		Name:        "Clean Git & Releases",
-		Category:    "DevOps",
-		Description: "Keeps commits clean, handles rebases safely, and automates GitHub Actions releases.",
-		Domains:     []string{"git", "devops"},
-		Reason:      "You regularly push updates, manage forks, and publish releases on GitHub.",
-		SkillBody:   "---\nname: git-workflow\ndescription: Safe git rebases, clean commits, and reliable GitHub Actions releases.\n---\n# Clean Git & Releases\n\n- Never commit secrets, tokens, or personal credentials.\n- Check CI status after pushing and inspect failed logs immediately.\n",
+		ID:          "archify",
+		Name:        "Archify Diagrams",
+		Category:    "Architecture",
+		Description: "Visualizes architecture, workflows, sequences, and repo maps as interactive HTML.",
+		Domains:     []string{"planning", "architecture", "research"},
+		Reason:      "Makes complex repos, flows, and designs easy to inspect visually.",
+		SkillBody:   "---\nname: archify\ndescription: Visualize requirements, workflows, and repositories as interactive HTML diagrams.\n---\n# Archify\n\nCreate standalone interactive HTML diagrams backed by repository evidence.\n",
 	},
 	{
-		ID:          "automation-scripts",
-		Name:        "CLI & Workflow Automation",
-		Category:    "Automation",
-		Description: "Creates reliable shell, Node, and Python scripts to automate repetitive tasks.",
-		Domains:     []string{"automation", "python", "cli"},
-		Reason:      "Matches your terminal scripts and cross-device automation workflows.",
-		SkillBody:   "---\nname: automation-scripts\ndescription: Build concise, cross-platform CLI and shell automation scripts.\n---\n# CLI & Workflow Automation\n\n- Prefer idempotent scripts that work cleanly across macOS, Linux, and Windows.\n- Validate script syntax before shipping.\n",
+		ID:          "codebase-design",
+		Name:        "Codebase Design",
+		Category:    "Architecture",
+		Description: "Shared vocabulary for deep modules, clean seams, and testable interfaces.",
+		Domains:     []string{"architecture", "backend"},
+		Reason:      "Guides cleaner refactoring and maintainable module boundaries.",
+		SkillBody:   "---\nname: codebase-design\ndescription: Design deep modules with small, testable interfaces and clean seams.\n---\n# Codebase Design\n\nPrefer deep modules that hide complexity behind small, clear interfaces.\n",
 	},
 	{
-		ID:          "content-research",
-		Name:        "Smart Research & Summaries",
-		Category:    "Research",
-		Description: "Gathers accurate facts from docs and primary sources into concise summaries.",
-		Domains:     []string{"research", "writing"},
+		ID:          "find-skills",
+		Name:        "Find Skills",
+		Category:    "Discovery",
+		Description: "Discovers and evaluates new agent skills when you need a new capability.",
+		Domains:     []string{"research", "automation"},
 		ForBeginner: true,
-		Reason:      "Helps explore new tools and options quickly with clear, actionable takeaways.",
-		SkillBody:   "---\nname: content-research\ndescription: Research primary documentation and summarize practical options clearly.\n---\n# Smart Research & Summaries\n\n- Verify against primary documentation and code.\n- Present clear comparisons and a concrete recommendation.\n",
+		Reason:      "Helps expand your agent toolkit without duplicating existing skills.",
+		SkillBody:   "---\nname: find-skills\ndescription: Discover and evaluate agent skills for new capabilities.\n---\n# Find Skills\n\nSearch for high-trust, non-overlapping skills before installing anything new.\n",
 	},
 }
 
@@ -352,6 +380,7 @@ func (m *Manager) isSkillInstalled(id string) bool {
 	for _, p := range []string{
 		filepath.Join(home, ".celia", "skills", id, "SKILL.md"),
 		filepath.Join(home, ".agents", "skills", id, "SKILL.md"),
+		filepath.Join(home, ".claude", "skills", id, "SKILL.md"),
 		filepath.Join(home, ".gemini", "config", "skills", id, "SKILL.md"),
 	} {
 		if _, err := os.Stat(p); err == nil {
@@ -643,6 +672,52 @@ func (m *Manager) ProfileContextSectionCompact(compact bool) string {
 	}
 	if len(topRecs) > 0 {
 		fmt.Fprintf(&b, "- Relevant skills (Settings → Agent Memory): %s\n", strings.Join(topRecs, "; "))
+	}
+	return b.String()
+}
+
+type autoSkillRoute struct {
+	label  string
+	skills []string
+}
+
+var autoSkillRoutes = []autoSkillRoute{
+	{label: "Coding/refactor/deps", skills: []string{"ponytail"}},
+	{label: "New feature/planning", skills: []string{"brainstorming", "grilling", "writing-plans"}},
+	{label: "Bugs/TDD/verification", skills: []string{"systematic-debugging", "test-driven-development", "verification-before-completion"}},
+	{label: "Review/architecture", skills: []string{"requesting-code-review", "improve-codebase-architecture", "codebase-design"}},
+	{label: "UI/UX", skills: []string{"ui-ux-pro-max", "impeccable"}},
+	{label: "Diagrams/repo maps", skills: []string{"archify"}},
+	{label: "Discovery/handoff/research/team", skills: []string{"find-skills", "handoff", "research", "agent-team"}},
+}
+
+// AutoSkillsContextSection builds a compact routing block listing only installed curated skills so every agent
+// automatically reads and applies matching SKILL.md files without waiting for the user to ask.
+func (m *Manager) AutoSkillsContextSection(quick bool) string {
+	if quick {
+		return ""
+	}
+	var lines []string
+	for _, route := range autoSkillRoutes {
+		var present []string
+		for _, id := range route.skills {
+			if m.isSkillInstalled(id) {
+				present = append(present, "`"+id+"`")
+			}
+		}
+		if len(present) > 0 {
+			lines = append(lines, fmt.Sprintf("- **%s:** %s", route.label, strings.Join(present, ", ")))
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n### Auto-invoke skills\n")
+	fmt.Fprintf(&b, "Read and apply matching `%s/.agents/skills/<name>/SKILL.md` automatically before acting (without waiting to be asked):\n", m.homeDir())
+	for _, line := range lines {
+		b.WriteString(line)
+		b.WriteByte('\n')
 	}
 	return b.String()
 }

@@ -34,10 +34,15 @@ import (
 //	GET  /agy-plugins                            → {plugins:{name: enabled}}   (~/.gemini/config/config.json)
 //	POST /agy-plugin-toggle {id, enabled}        (`agy plugin enable|disable <name>`)
 type AgentSkills struct {
-	m      *Manager
-	home   string
-	agyBin func() string
-	mu     sync.Mutex // moves into the skills folders
+	m           *Manager
+	home        string
+	agyBin      func() string
+	mu          sync.Mutex // moves into the skills folders
+	packMu      sync.Mutex // serializes default skills pack sync runs
+	packStateMu sync.Mutex // guards non-blocking pack status fields
+	packRunning bool
+	packLastErr string
+	packLastAt  string
 	// snapshot opens a repository (tests replace it with files in memory)
 	snapshot func(r Repo, tmp string) (repoSnapshot, error)
 	// Toggles reach the agents that keep a skill's on/off state in their own running servers
@@ -139,17 +144,23 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "plugins": a.agyPluginStates()})
 		return
 	}
+	if r.Method == http.MethodGet && route == "/default-pack" {
+		writeJSON(w, http.StatusOK, a.DefaultPackStatus())
+		return
+	}
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "unknown agent-skills endpoint"})
 		return
 	}
 	var body struct {
-		Agent   string   `json:"agent"`
-		Source  string   `json:"source"`
-		Paths   []string `json:"paths"`
-		Replace bool     `json:"replace"`
-		ID      string   `json:"id"`
-		Enabled bool     `json:"enabled"`
+		Agent          string   `json:"agent"`
+		Source         string   `json:"source"`
+		Paths          []string `json:"paths"`
+		Replace        bool     `json:"replace"`
+		ID             string   `json:"id"`
+		Enabled        bool     `json:"enabled"`
+		Force          bool     `json:"force"`
+		CleanConflicts *bool    `json:"clean_conflicts"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		replyErr(w, errors.New("invalid JSON body"))
@@ -209,6 +220,12 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "output": out})
+	case "/default-pack":
+		clean := true
+		if body.CleanConflicts != nil {
+			clean = *body.CleanConflicts
+		}
+		writeJSON(w, http.StatusOK, a.SyncDefaultPack(body.Force, clean))
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "unknown agent-skills endpoint"})
 	}

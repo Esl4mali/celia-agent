@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import ai.celiaag.data.memory.AgentMemory
 import ai.celiaag.data.memory.MemoryBridgeClient
+import ai.celiaag.data.skills.AgentSkillsClient
+import ai.celiaag.data.skills.DefaultSkillsPackResponse
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.ui.components.bouncyVerticalScroll
 import ai.celiaag.ui.components.label
@@ -121,12 +123,101 @@ internal fun AgentMemoryScreen(open: (SettingsSection) -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        DefaultSkillsPackCard()
+        Spacer(Modifier.height(12.dp))
         PersonalizationCoachCard()
         Spacer(Modifier.height(12.dp))
         ai.celiaag.ui.settings.home.DirectoryLinks(
             SettingsSection.MEMORY_LIST to Icons.Outlined.Memory,
             SettingsSection.AGENT_HISTORY to Icons.Outlined.History, open = open
         )
+    }
+}
+
+@Composable
+private fun DefaultSkillsPackCard() {
+    val scope = rememberCoroutineScope()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var pack by remember { mutableStateOf<DefaultSkillsPackResponse?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        AgentSkillsClient.defaultPackStatus().onSuccess { pack = it }
+    }
+
+    val p = pack ?: return
+    val allInstalled = p.total > 0 && p.installed >= p.total
+    val working = busy || p.running
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = ai.celiaag.ui.settings.components.settingsCardColor(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Default Skills Pack (Auto-Routed)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("${p.installed}/${p.total}", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(
+                "Shared curated skills linked to all agents (~/.agents/skills) with automatic invocation and conflict cleanup.",
+                fontSize = 12.sp, lineHeight = 16.sp, color = muted
+            )
+            if (p.conflicts.isNotEmpty()) {
+                Text(
+                    "Conflicts detected: ${p.conflicts.joinToString(", ")}",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilledTonalButton(
+                    enabled = !working,
+                    onClick = {
+                        busy = true
+                        statusMsg = null
+                        isError = false
+                        scope.launch {
+                            AgentSkillsClient.syncDefaultPack(force = allInstalled, cleanConflicts = true)
+                                .onSuccess { res ->
+                                    pack = res
+                                    statusMsg = "Synced ${res.installed}/${res.total}" +
+                                        (if (res.cleaned.isNotEmpty()) " · cleaned ${res.cleaned.size}" else "")
+                                }
+                                .onFailure { err ->
+                                    isError = true
+                                    statusMsg = err.message ?: "Sync failed"
+                                }
+                            busy = false
+                        }
+                    }
+                ) {
+                    if (working) {
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        when {
+                            working -> "Syncing…"
+                            allInstalled && p.conflicts.isEmpty() -> "Update Pack"
+                            else -> "Sync & Clean Now"
+                        },
+                        fontSize = 12.5.sp
+                    )
+                }
+                val msg = statusMsg ?: p.lastError.takeIf { it.isNotBlank() }
+                if (msg != null) {
+                    Text(
+                        msg,
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (isError || (statusMsg == null && p.lastError.isNotBlank()))
+                            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -26,8 +26,9 @@ import okhttp3.Request
 object GitHubDiscover {
     enum class Kind(internal val topics: List<String>, internal val known: List<String>) {
         SKILLS(listOf("agent-skills", "claude-skills"), listOf(
-            "anthropics/skills", "obra/superpowers", "addyosmani/agent-skills", "coreyhaines31/marketingskills",
-            "K-Dense-AI/scientific-agent-skills", "pbakaus/impeccable")),
+            "anthropics/skills", "vercel-labs/skills", "obra/superpowers", "mattpocock/skills",
+            "tt-a1i/archify", "nextlevelbuilder/ui-ux-pro-max-skill", "pbakaus/impeccable",
+            "addyosmani/agent-skills", "coreyhaines31/marketingskills", "K-Dense-AI/scientific-agent-skills")),
         MCP(listOf("mcp-server", "mcp-servers"), listOf("upstash/context7", "ChromeDevTools/chrome-devtools-mcp")),
         PLUGINS(listOf("claude-code-plugin", "claude-code-plugins"), listOf("anthropics/claude-plugins-official", "wshobson/agents"))
     }

@@ -689,6 +689,7 @@ func run(options devicelink.Options, args []string) int {
 		agentSkills.Toggles.OpenCodeSet = openCodeMgr.SetSkillEnabled
 	}
 	mux.Handle("/api/agent-skills/", agentSkills)
+	agentSkills.EnsureDefaultPackAsync()
 
 	// On-device models (LiteRT-LM, run by the app on the phone's GPU): the runtime and model downloads
 	mux.Handle("/api/localllm/", localllm.NewManager(cfg.HomeDir))

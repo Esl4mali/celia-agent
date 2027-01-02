@@ -159,6 +159,10 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 		b.WriteString("\n")
 		b.WriteString(prof)
 	}
+	if skills := m.AutoSkillsContextSection(quick); skills != "" {
+		b.WriteString("\n")
+		b.WriteString(skills)
+	}
 	res.Text = b.String()
 	return res
 }

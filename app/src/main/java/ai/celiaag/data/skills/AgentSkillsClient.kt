@@ -84,6 +84,23 @@ private data class SimpleReply(val success: Boolean = false, val error: String? 
 @Serializable
 private data class AgyPluginStatesReply(val success: Boolean = false, val error: String? = null, val plugins: Map<String, Boolean> = emptyMap())
 
+@Serializable
+data class DefaultSkillsPackResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val running: Boolean = false,
+    val total: Int = 0,
+    val installed: Int = 0,
+    val missing: List<String> = emptyList(),
+    val conflicts: List<String> = emptyList(),
+    val skills: List<String> = emptyList(),
+    val added: List<String> = emptyList(),
+    val updated: List<String> = emptyList(),
+    val cleaned: List<String> = emptyList(),
+    @SerialName("last_synced_at") val lastSyncedAt: String = "",
+    @SerialName("last_error") val lastError: String = ""
+)
+
 /**
  * The bridge's `/api/agent-skills/` endpoints: each agent's own skills folder (add from GitHub, update, remove)
  * and Antigravity plugins installed from GitHub with agy's own installer. The bridge does the downloads and file
@@ -197,5 +214,23 @@ object AgentSkillsClient {
         if (!res.success) error(listOfNotNull(res.error, res.output?.takeIf { it.isNotBlank() && res.error?.contains(it) != true }).joinToString("\n"))
         _changes.tryEmit(AgentKind.AGY)
         res.output.orEmpty()
+    }
+
+    /** Status of the curated conflict-free default skills pack (~/.agents/skills). */
+    suspend fun defaultPackStatus(): Result<DefaultSkillsPackResponse> = runCatching {
+        json.decodeFromString(send(Request.Builder().url(url("/default-pack")).get().build(), slow = false))
+    }
+
+    /** Installs/updates the curated default skills pack, cleans conflicting skills, and re-links all agents. */
+    suspend fun syncDefaultPack(force: Boolean = false, cleanConflicts: Boolean = true): Result<DefaultSkillsPackResponse> = runCatching {
+        val res: DefaultSkillsPackResponse = post("/default-pack", buildJsonObject {
+            put("force", force)
+            put("clean_conflicts", cleanConflicts)
+        })
+        if (!res.success) error(res.error ?: "Could not sync default skills pack")
+        listOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.AGY, AgentKind.OPENCODE, AgentKind.DSH).forEach {
+            _changes.tryEmit(it)
+        }
+        res
     }
 }

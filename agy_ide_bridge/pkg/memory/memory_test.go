@@ -532,3 +532,37 @@ func TestEditedHistoryRecoversInterruptedAppend(t *testing.T) {
 		t.Fatal(body, err)
 	}
 }
+
+func TestAutoSkillsContextSection(t *testing.T) {
+	m, project := setup(t)
+	home := m.homeDir()
+
+	// Empty skills dir: auto-invoke section omitted.
+	if got := m.Context(ContextRequest{Project: project, Message: "design a new dashboard screen"}).Text; strings.Contains(got, "### Auto-invoke skills") {
+		t.Fatalf("unexpected auto-invoke section when no skills installed:\n%s", got)
+	}
+
+	// Install a subset of skills in ~/.agents/skills/.
+	for _, id := range []string{"ponytail", "ui-ux-pro-max", "impeccable", "archify"} {
+		p := filepath.Join(home, ".agents", "skills", id, "SKILL.md")
+		if err := writeFileAtomic(p, []byte("---\nname: "+id+"\n---\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := m.Context(ContextRequest{Project: project, Message: "design a new dashboard screen"}).Text
+	for _, want := range []string{"### Auto-invoke skills", "`ponytail`", "`ui-ux-pro-max`", "`impeccable`", "`archify`"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected %s in context:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "`grilling`") {
+		t.Fatalf("uninstalled skill should be omitted:\n%s", got)
+	}
+
+	// Quick task omits auto-invoke section to save tokens.
+	quick := m.Context(ContextRequest{Project: project, Message: "hi"}).Text
+	if strings.Contains(quick, "### Auto-invoke skills") {
+		t.Fatalf("quick prompt should omit auto-invoke section:\n%s", quick)
+	}
+}

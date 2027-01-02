@@ -117,6 +117,8 @@ type SkillRouteInput struct {
 	Agent        string
 	Project      string
 	ModeOverride string
+	Turn         int
+	SentSkills   []string
 }
 
 // SkillRouteResult carries the compact skill playbook block and honest token savings metrics.

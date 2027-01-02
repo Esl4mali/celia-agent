@@ -18,9 +18,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 enum class SmartMode(val wire: String, val label: String, val detail: String) {
-    AUTO("auto", "Auto", "Local 0-token routing + compact playbooks (~90% fewer skill tokens)"),
+    AUTO("auto", "Auto", "Minimal Turn 1 · expands L0→L1→L2 skills on demand"),
     SAVER("saver", "Saver", "Compact memory, zero skill injection for maximum quota savings"),
-    PRO("pro", "Pro", "Up to 3 distilled playbooks + local UX script guidance");
+    PRO("pro", "Pro", "Up to 3 L0–L2 playbooks + local UX script guidance");
 
     companion object {
         fun fromWire(raw: String?): SmartMode =
@@ -48,13 +48,23 @@ data class SkillEngineStatsDto(
 )
 
 @Serializable
+data class SkillTierSummaryDto(
+    val tier: Int = 0,
+    val label: String = "",
+    val installed: Int = 0,
+    val total: Int = 0,
+    val skills: List<String> = emptyList()
+)
+
+@Serializable
 data class SkillEngineStatusResponse(
     val success: Boolean = false,
     val error: String? = null,
     val config: SkillEngineConfigDto = SkillEngineConfigDto(),
     val stats: SkillEngineStatsDto = SkillEngineStatsDto(),
     @SerialName("installed_count") val installedCount: Int = 0,
-    @SerialName("total_catalog") val totalCatalog: Int = 0
+    @SerialName("total_catalog") val totalCatalog: Int = 0,
+    val tiers: List<SkillTierSummaryDto> = emptyList()
 )
 
 /** Bridge client for `/api/skill-engine/` endpoints: smart routing mode, local scripts toggle, and token savings stats. */

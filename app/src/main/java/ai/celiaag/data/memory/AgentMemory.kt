@@ -53,6 +53,8 @@ object AgentMemory {
 
     /** Chats that lost their memory text (Claude compacted them): their next message carries it again. */
     private val resend = LinkedHashSet<String>()
+    /** Per-chat skill IDs already sent across turns so delta expansion never repeats them. */
+    private val sentSkills = LinkedHashMap<String, MutableSet<String>>()
 
     fun init(context: Context) {
         if (sp != null) return
@@ -118,7 +120,31 @@ object AgentMemory {
             resend.add(id)
             while (resend.size > MAX_RESEND) resend.remove(resend.first())
         }
+        synchronized(sentSkills) { sentSkills.remove(id) }
         persistResend()
+    }
+
+    /** Follow-up turns can expand skills/memory deltas on demand when non-trivial and not in Saver mode. */
+    fun wantsFollowUpExpansion(agent: AgentKind?, typed: String): Boolean =
+        isOnFor(agent) && _smartMode.value != "saver" && typed.trim().length >= 8
+
+    private fun sentSkillsOf(chatId: String?): List<String> {
+        val id = chatId?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return synchronized(sentSkills) { sentSkills[id]?.toList().orEmpty() }
+    }
+
+    private fun recordSentSkills(chatId: String?, skills: List<String>) {
+        val id = chatId?.takeIf { it.isNotBlank() } ?: return
+        if (skills.isEmpty()) return
+        synchronized(sentSkills) {
+            val set = sentSkills.remove(id) ?: LinkedHashSet()
+            set.addAll(skills)
+            sentSkills[id] = set
+            while (sentSkills.size > MAX_RESEND) {
+                val eldest = sentSkills.entries.iterator().next().key
+                sentSkills.remove(eldest)
+            }
+        }
     }
 
     /** The chat got its memory text. */
@@ -134,18 +160,34 @@ object AgentMemory {
     }
 
     /** How long a first message waits for the memory text before it goes without it. */
-    fun waitMs(): Long = if (AuthPreferences.isRemoteEndpoint()) 3_000L else 1_500L
+    fun waitMs(isFirstTurn: Boolean = true): Long = when {
+        !isFirstTurn && AuthPreferences.isRemoteEndpoint() -> 1_200L
+        !isFirstTurn -> 600L
+        AuthPreferences.isRemoteEndpoint() -> 3_000L
+        else -> 1_500L
+    }
 
-    /** The memory text for a chat's first message, or null (memory empty, bridge too old, slow or unreachable). */
-    suspend fun contextFor(agent: AgentKind, workspaceUri: String?, typed: String): String? =
+    /** The memory text for a chat's first turn (minimal) or follow-up delta expansion (Turn 2+). */
+    suspend fun contextFor(
+        agent: AgentKind,
+        workspaceUri: String?,
+        typed: String,
+        chatId: String? = null,
+        isFirstTurn: Boolean = true
+    ): String? =
         MemoryBridgeClient.context(
             project = ProjectCheckpoints.pathOf(workspaceUri),
             agent = agent,
             message = typed,
             limit = _listLimit.value,
             history = _saveHistory.value,
-            timeoutMs = waitMs(),
-            mode = _smartMode.value
-        ).onFailure { android.util.Log.w("AgentMemory", "no memory text for this message: ${it.message}") }
-            .getOrNull()?.takeIf { it.isNotBlank() }
+            timeoutMs = waitMs(isFirstTurn),
+            mode = _smartMode.value,
+            turn = if (isFirstTurn) 1 else 2,
+            memorySent = !isFirstTurn,
+            sentSkills = if (isFirstTurn) emptyList() else sentSkillsOf(chatId)
+        ).onSuccess { payload ->
+            recordSentSkills(chatId, payload.matchedSkills)
+        }.onFailure { android.util.Log.w("AgentMemory", "no memory text for this message: ${it.message}") }
+            .getOrNull()?.text?.takeIf { it.isNotBlank() }
 }

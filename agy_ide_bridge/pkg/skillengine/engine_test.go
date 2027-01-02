@@ -158,3 +158,85 @@ func TestHTTPEndpointsAndPersistence(t *testing.T) {
 		t.Fatal("expected turns_routed=0 after reset")
 	}
 }
+
+func TestTieredProgressiveExpansion(t *testing.T) {
+	home := t.TempDir()
+	seedSkills(t, home,
+		"ponytail", "verification-before-completion",
+		"systematic-debugging", "ui-ux-pro-max", "impeccable",
+		"codebase-design", "archify",
+	)
+	script := filepath.Join(home, ".agents", "skills", "ui-ux-pro-max", "scripts", "search.py")
+	if err := os.MkdirAll(filepath.Dir(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(script, []byte("# stub\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	e := New(home)
+	e.pythonBin = "python3"
+	e.runner = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		return []byte("### Result 1\n- **Issue:** Spacing\n- **Do:** Keep generous vertical rhythm.\n"), nil
+	}
+
+	st := e.Status()
+	if len(st.Tiers) != 3 {
+		t.Fatalf("expected 3 tiers, got %d: %+v", len(st.Tiers), st.Tiers)
+	}
+	totalSkills := 0
+	for _, tier := range st.Tiers {
+		totalSkills += tier.Total
+	}
+	if totalSkills != CatalogSize() {
+		t.Fatalf("expected tier totals %d to match catalog %d", totalSkills, CatalogSize())
+	}
+
+	// Turn 1 Auto: at most 1 skill, minimal ShortRule, no SKILL.md path boilerplate, no local script dump.
+	t1 := e.Route(RouteInput{Message: "polish arabic dashboard ui layout", Turn: 1})
+	if len(t1.Skills) != 1 || t1.UsedLocalScript {
+		t.Fatalf("expected 1 skill without local script on Turn 1 auto, got %+v", t1)
+	}
+	if strings.Contains(t1.Block, "SKILL.md") || strings.Contains(t1.Block, "Local UX ref:") {
+		t.Fatalf("Turn 1 auto block should stay minimal:\n%s", t1.Block)
+	}
+
+	// Turn 2 Auto excludes Turn 1 skill, expands to remaining skill, and runs local UX helper when applicable.
+	t2 := e.Route(RouteInput{
+		Message:    "polish arabic dashboard ui layout",
+		Turn:       2,
+		SentSkills: t1.Skills,
+	})
+	if len(t2.Skills) == 0 {
+		t.Fatalf("expected expanded skill on Turn 2, got %+v", t2)
+	}
+	for _, id := range t2.Skills {
+		if id == t1.Skills[0] {
+			t.Fatalf("Turn 2 must exclude already-sent skill %s: %+v", id, t2.Skills)
+		}
+	}
+	if t2.InjectedTokens <= t1.InjectedTokens {
+		t.Fatalf("expected Turn 1 (%d tok) to be smaller than Turn 2 (%d tok)", t1.InjectedTokens, t2.InjectedTokens)
+	}
+	// Triggering ui-ux-pro-max directly on Turn 2 runs local UX guidance.
+	t2ui := e.Route(RouteInput{
+		Message:    "arabic dashboard ui design",
+		Turn:       2,
+		SentSkills: []string{"impeccable"},
+	})
+	if !t2ui.UsedLocalScript || !strings.Contains(t2ui.Block, "Local UX ref:") {
+		t.Fatalf("expected local UX ref on Turn 2 ui-ux-pro-max expansion, got %+v", t2ui)
+	}
+
+	// Follow-up quick reply emits nothing.
+	q2 := e.Route(RouteInput{Message: "تمام", Turn: 2, SentSkills: t1.Skills})
+	if len(q2.Skills) != 0 || q2.Block != "" {
+		t.Fatalf("expected empty follow-up quick route, got %+v", q2)
+	}
+
+	// Turn 1 Auto allows L2 when it is a strong direct match (score >= 3).
+	l2 := e.Route(RouteInput{Message: "create an architecture diagram", Turn: 1})
+	if len(l2.Skills) != 1 || l2.Skills[0] != "archify" || l2.MaxTier != TierDeep {
+		t.Fatalf("expected strong L2 direct match archify on Turn 1, got %+v", l2)
+	}
+}

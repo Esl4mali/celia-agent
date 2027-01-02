@@ -33,11 +33,13 @@ type Stats struct {
 
 // RouteInput describes one prompt being prepared for any agent/model.
 type RouteInput struct {
-	Message      string `json:"message"`
-	Agent        string `json:"agent"`
-	Project      string `json:"project"`
-	ModeOverride string `json:"mode,omitempty"`
-	DryRun       bool   `json:"dry_run,omitempty"`
+	Message      string   `json:"message"`
+	Agent        string   `json:"agent"`
+	Project      string   `json:"project"`
+	ModeOverride string   `json:"mode,omitempty"`
+	Turn         int      `json:"turn,omitempty"`
+	SentSkills   []string `json:"sent_skills,omitempty"`
+	DryRun       bool     `json:"dry_run,omitempty"`
 }
 
 // RouteResult is the distilled skill guidance and token-accounting summary for one prompt.
@@ -45,6 +47,7 @@ type RouteResult struct {
 	Mode             string   `json:"mode"`
 	Intent           string   `json:"intent"`
 	Skills           []string `json:"skills"`
+	MaxTier          int      `json:"max_tier,omitempty"`
 	Block            string   `json:"block"`
 	InjectedTokens   int      `json:"injected_tokens"`
 	RawTokensAvoided int      `json:"raw_tokens_avoided"`
@@ -60,13 +63,14 @@ type ModeInfo struct {
 
 // StatusResponse is served by GET /api/skill-engine/status and POST /config|reset-stats.
 type StatusResponse struct {
-	Success        bool       `json:"success"`
-	Error          string     `json:"error,omitempty"`
-	Config         Config     `json:"config"`
-	Stats          Stats      `json:"stats"`
-	InstalledCount int        `json:"installed_count"`
-	TotalCatalog   int        `json:"total_catalog"`
-	Modes          []ModeInfo `json:"modes"`
+	Success        bool          `json:"success"`
+	Error          string        `json:"error,omitempty"`
+	Config         Config        `json:"config"`
+	Stats          Stats         `json:"stats"`
+	InstalledCount int           `json:"installed_count"`
+	TotalCatalog   int           `json:"total_catalog"`
+	Tiers          []TierSummary `json:"tiers,omitempty"`
+	Modes          []ModeInfo    `json:"modes"`
 }
 
 type persistedState struct {
@@ -88,9 +92,9 @@ type Engine struct {
 }
 
 var availableModes = []ModeInfo{
-	{ID: ModeAuto, Label: "Auto", Detail: "0-token local routing + compact playbooks (~90% fewer skill tokens)"},
+	{ID: ModeAuto, Label: "Auto", Detail: "Minimal Turn 1 · expands L0→L1→L2 playbooks on demand"},
 	{ID: ModeSaver, Label: "Saver", Detail: "Compact memory, zero skill injection for maximum quota savings"},
-	{ID: ModePro, Label: "Pro", Detail: "Up to 3 distilled playbooks + local UX script guidance"},
+	{ID: ModePro, Label: "Pro", Detail: "Up to 3 L0–L2 playbooks + local UX script guidance"},
 }
 
 // New creates a Smart Skill Engine backed by <home>/.celia/skill-engine.json.
@@ -210,8 +214,15 @@ func (e *Engine) Route(in RouteInput) RouteResult {
 	}
 	e.mu.Unlock()
 
+	exclude := make(map[string]bool, len(in.SentSkills))
+	for _, id := range in.SentSkills {
+		if t := strings.TrimSpace(id); t != "" {
+			exclude[t] = true
+		}
+	}
+
 	installed := e.installedSkills()
-	intent, matched := classifyIntent(in.Message, mode, installed, disabled)
+	intent, matched := classifyIntent(in.Message, mode, in.Turn, installed, disabled, exclude)
 
 	res := RouteResult{
 		Mode:   mode,
@@ -223,38 +234,60 @@ func (e *Engine) Route(in RouteInput) RouteResult {
 	}
 
 	rawTotal := 0
+	maxTier := 0
 	wantLocalUI := false
 	for _, pb := range matched {
 		res.Skills = append(res.Skills, pb.ID)
 		rawTotal += pb.RawTokens
+		if pb.Tier > maxTier {
+			maxTier = pb.Tier
+		}
 		if pb.UseLocalUI {
 			wantLocalUI = true
 		}
 	}
+	res.MaxTier = maxTier
 
 	var b strings.Builder
-	b.WriteString("### Active Skills (Smart Mode: ")
-	b.WriteString(mode)
-	b.WriteString(" · intent: ")
-	b.WriteString(intent)
-	b.WriteString(")\n")
-	b.WriteString("Apply directly (open `")
-	b.WriteString(e.home)
-	b.WriteString("/.agents/skills/<id>/SKILL.md` only if you need extra reference files):\n")
-	for _, pb := range matched {
-		b.WriteString("- **")
+	minimalTurn1 := in.Turn == 1 && mode == ModeAuto
+	if minimalTurn1 {
+		pb := matched[0]
+		b.WriteString("### Active Skill (L")
+		b.WriteByte('0' + byte(pb.Tier))
+		b.WriteString(" · ")
+		b.WriteString(intent)
+		b.WriteString(")\n- **")
 		b.WriteString(pb.ID)
 		b.WriteString(":** ")
-		b.WriteString(pb.Summary)
-		b.WriteByte('\n')
-	}
-
-	if localScripts && (mode == ModePro || (mode == ModeAuto && wantLocalUI)) && wantLocalUI {
-		if ux := e.localUIGuidance(in.Message); ux != "" {
-			b.WriteString("Local UX ref:\n")
-			b.WriteString(ux)
+		b.WriteString(pb.ShortRule)
+	} else {
+		b.WriteString("### Active Skills (Smart Mode: ")
+		b.WriteString(mode)
+		b.WriteString(" · L")
+		b.WriteByte('0' + byte(maxTier))
+		b.WriteString(" · intent: ")
+		b.WriteString(intent)
+		b.WriteString(")\n")
+		b.WriteString("Apply directly (open `")
+		b.WriteString(e.home)
+		b.WriteString("/.agents/skills/<id>/SKILL.md` only if extra refs needed):\n")
+		for _, pb := range matched {
+			b.WriteString("- **[L")
+			b.WriteByte('0' + byte(pb.Tier))
+			b.WriteString("] ")
+			b.WriteString(pb.ID)
+			b.WriteString(":** ")
+			b.WriteString(pb.Summary)
 			b.WriteByte('\n')
-			res.UsedLocalScript = true
+		}
+
+		if localScripts && wantLocalUI && (mode == ModePro || (mode == ModeAuto && in.Turn != 1)) {
+			if ux := e.localUIGuidance(in.Message); ux != "" {
+				b.WriteString("Local UX ref:\n")
+				b.WriteString(ux)
+				b.WriteByte('\n')
+				res.UsedLocalScript = true
+			}
 		}
 	}
 
@@ -301,6 +334,7 @@ func (e *Engine) Status() StatusResponse {
 		Stats:          st,
 		InstalledCount: len(installed),
 		TotalCatalog:   CatalogSize(),
+		Tiers:          TierSummaries(installed),
 		Modes:          availableModes,
 	}
 }

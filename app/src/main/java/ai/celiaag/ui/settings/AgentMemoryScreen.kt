@@ -235,6 +235,14 @@ private fun SmartSkillsEngineCard() {
                 }
             }
 
+            if (e != null && e.tiers.isNotEmpty()) {
+                Text(
+                    e.tiers.joinToString(" · ") { "${it.label} ${it.installed}/${it.total}" },
+                    fontSize = 11.5.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                )
+            }
+
             if (e != null && e.stats.lastSkills.isNotEmpty()) {
                 Text(
                     "Last routed (${e.stats.lastIntent}): ${e.stats.lastSkills.joinToString(", ")}",

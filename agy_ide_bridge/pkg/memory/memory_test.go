@@ -603,3 +603,65 @@ func TestContextWithSkillRouterAndSaverMode(t *testing.T) {
 		t.Fatalf("unexpected saver result: %+v", saver)
 	}
 }
+
+func TestMinimalTurn1AndFollowUpExpansion(t *testing.T) {
+	m, project := setup(t)
+	if _, err := m.Save(SaveRequest{File: "style", Scope: "global", Mode: "always", Description: "Short replies", Text: "Keep replies short."}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Save(SaveRequest{File: "old-note", Scope: "project", Project: project, Mode: "passive", Description: "Unrelated note", Text: "Something unrelated."}); err != nil {
+		t.Fatal(err)
+	}
+	m.SkillRouter = func(in SkillRouteInput) SkillRouteResult {
+		sent := map[string]bool{}
+		for _, id := range in.SentSkills {
+			sent[id] = true
+		}
+		if strings.Contains(in.Message, "ui") && !sent["ui-ux-pro-max"] {
+			return SkillRouteResult{
+				Mode:             "auto",
+				Skills:           []string{"ui-ux-pro-max"},
+				Block:            "### Active Skills (Smart Mode: auto · L1 · intent: ui-ux)\n- **ui-ux-pro-max:** Semantic tokens.",
+				InjectedTokens:   24,
+				RawTokensAvoided: 4658,
+			}
+		}
+		return SkillRouteResult{Mode: "auto"}
+	}
+
+	legacy := m.Context(ContextRequest{Project: project, Message: "مرحبا", History: true})
+	t1 := m.Context(ContextRequest{Project: project, Message: "مرحبا", History: true, Turn: 1})
+	if len(t1.Text) >= len(legacy.Text) {
+		t.Fatalf("expected Turn 1 (%d chars) to be shorter than legacy Turn 0 (%d chars)", len(t1.Text), len(legacy.Text))
+	}
+	if strings.Contains(t1.Text, "### Saving a memory") || strings.Contains(t1.Text, "old-note.md") {
+		t.Fatalf("Turn 1 quick prompt should omit full save block and unmatched passive memory:\n%s", t1.Text)
+	}
+
+	// Follow-up quick message: zero tokens.
+	t2Quick := m.Context(ContextRequest{Project: project, Message: "تمام", Turn: 2, MemorySent: true})
+	if t2Quick.Text != "" {
+		t.Fatalf("expected empty delta expansion for quick follow-up, got:\n%s", t2Quick.Text)
+	}
+
+	// Follow-up task message: only newly matched skill, no repeated always memory or header.
+	t2UI := m.Context(ContextRequest{Project: project, Message: "improve ui layout", Turn: 2, MemorySent: true})
+	if !strings.Contains(t2UI.Text, "[Celia context expansion]") || !strings.Contains(t2UI.Text, "ui-ux-pro-max") {
+		t.Fatalf("expected skill delta expansion:\n%s", t2UI.Text)
+	}
+	if strings.Contains(t2UI.Text, "Keep replies short.") || strings.Contains(t2UI.Text, "Celia memory:") {
+		t.Fatalf("delta expansion must not repeat always memories or Turn 1 header:\n%s", t2UI.Text)
+	}
+
+	// Turn 3 with SentSkills does not re-inject ui-ux-pro-max.
+	t3 := m.Context(ContextRequest{Project: project, Message: "improve ui layout", Turn: 3, MemorySent: true, SentSkills: t2UI.MatchedSkills})
+	if strings.Contains(t3.Text, "ui-ux-pro-max") || t3.Text != "" {
+		t.Fatalf("expected no repeated skill on Turn 3, got:\n%s", t3.Text)
+	}
+
+	// Follow-up memory save request injects celia-memory save instructions.
+	t2Save := m.Context(ContextRequest{Project: project, Message: "تذكر أننا نستخدم pnpm", Turn: 2, MemorySent: true})
+	if !strings.Contains(t2Save.Text, "### Saving a memory") || !strings.Contains(t2Save.Text, tick+"celia-memory") {
+		t.Fatalf("expected saving instructions on memory request:\n%s", t2Save.Text)
+	}
+}

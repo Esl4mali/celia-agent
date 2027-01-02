@@ -1093,14 +1093,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         val conv = currentConversation.value
         val hasEarlier = messages.value.any { m -> m.role == MessageRole.USER }
+        val needsInitial = ai.celiaag.data.memory.AgentMemory.wants(conv.agent, chatId, hasEarlier)
+        val needsExpand = !needsInitial && ai.celiaag.data.memory.AgentMemory.wantsFollowUpExpansion(conv.agent, content)
         // (not an Antigravity cloud chat: it runs in Google's cloud and cannot read the memory files)
-        if (!normal || conv == null || conv.cloudProjectId != null || !ai.celiaag.data.memory.AgentMemory.wants(conv.agent, chatId, hasEarlier)) {
+        if (!normal || conv == null || conv.cloudProjectId != null || (!needsInitial && !needsExpand)) {
             send(null)
             return true
         }
         // a command that goes alone: the memory text waits for the next message too
         if (placement == HiddenPlacement.HOLD) {
-            resendMemoryLater(chatId)
+            if (needsInitial) resendMemoryLater(chatId)
             send(null)
             return true
         }
@@ -1109,8 +1111,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         memoryWait = wait
         messageQueue.refresh()
         wait.job = viewModelScope.launch {
-            val memory = kotlinx.coroutines.withTimeoutOrNull(ai.celiaag.data.memory.AgentMemory.waitMs() + 500) {
-                ai.celiaag.data.memory.AgentMemory.contextFor(conv.agent, conv.workspaceUri, content)
+            val waitTimeout = ai.celiaag.data.memory.AgentMemory.waitMs(needsInitial) + 500
+            val memory = kotlinx.coroutines.withTimeoutOrNull(waitTimeout) {
+                ai.celiaag.data.memory.AgentMemory.contextFor(
+                    conv.agent, conv.workspaceUri, content, chatId = chatId, isFirstTurn = needsInitial
+                )
             }
             finishMemoryWait(wait, memory)
         }

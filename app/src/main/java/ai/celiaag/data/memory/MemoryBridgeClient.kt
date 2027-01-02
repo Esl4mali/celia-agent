@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import android.util.JsonWriter
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.security.MessageDigest
@@ -151,13 +152,36 @@ object MemoryBridgeClient {
 
     // ------------------------------------------------------------------ chats
 
-    /** The memory text for a chat's first message; the call gives up after [timeoutMs]. */
-    suspend fun context(project: String?, agent: AgentKind, message: String, limit: Int, history: Boolean, timeoutMs: Long, mode: String = "auto"): Result<String> {
+    internal data class ContextPayload(
+        val text: String,
+        val matchedSkills: List<String> = emptyList()
+    )
+
+    /** The memory text for a chat's first turn (or Turn 2+ delta expansion); gives up after [timeoutMs]. */
+    internal suspend fun context(
+        project: String?,
+        agent: AgentKind,
+        message: String,
+        limit: Int,
+        history: Boolean,
+        timeoutMs: Long,
+        mode: String = "auto",
+        turn: Int = 1,
+        memorySent: Boolean = false,
+        sentSkills: List<String> = emptyList()
+    ): Result<ContextPayload> {
         val http = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         val body = JSONObject()
             .put("project", project.orEmpty()).put("agent", agent.name.lowercase()).put("message", message)
             .put("limit", limit).put("history", history).put("mode", mode)
-        return post("/context", body, http).mapCatching { it["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+            .put("turn", turn).put("memory_sent", memorySent)
+            .put("sent_skills", JSONArray(sentSkills))
+        return post("/context", body, http).mapCatching { resp ->
+            ContextPayload(
+                text = resp["text"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                matchedSkills = resp.field<List<String>>("matched_skills").orEmpty()
+            )
+        }
     }
 
     private class UnsupportedTailSync : Exception()

@@ -92,23 +92,14 @@ class ModelPickerTest {
         assertEquals("200k reasoning vision model · Default", modelSpecsLine(dedup))
     }
 
-    @Test fun modelCardDescriptionPrefersProviderDescriptionAndInfersFallback() {
+    @Test fun modelCardDescriptionKeepsVendorDescriptionVerbatimAndFallsBackToSpecs() {
         val providerDesc = AiModel(
             id = "claude-opus-4-6",
             displayName = "Opus 4.6",
             baseName = "Opus 4.6",
             description = "Opus 4.6 · Most capable for complex work"
         )
-        assertEquals("Most capable for complex work", modelCardDescription(providerDesc, arabic = false))
-
-        val genericGemini = AiModel(
-            id = "gemini-2.5-flash",
-            displayName = "Gemini 2.5 Flash",
-            baseName = "Gemini 2.5 Flash",
-            description = "Google Gemini via Antigravity"
-        )
-        assertTrue(modelCardDescription(genericGemini, arabic = false).contains("Fast", ignoreCase = true))
-        assertTrue(modelCardDescription(genericGemini, arabic = true).contains("سريع"))
+        assertEquals("Most capable for complex work", modelCardDescription(providerDesc))
 
         val longCodex = AiModel(
             id = "gpt-5-codex",
@@ -116,34 +107,34 @@ class ModelPickerTest {
             baseName = "GPT-5 Codex",
             description = "Latest frontier agentic coding model with strong multi-step reasoning and repository tool use."
         )
-        assertTrue(modelCardDescription(longCodex, arabic = false).length <= 64)
-        assertTrue(modelCardDescription(longCodex, arabic = false).startsWith("Latest frontier agentic coding"))
+        assertEquals(longCodex.description, modelCardDescription(longCodex))
 
-        val codexWithoutApiDesc = AiModel(
+        val metadataDesc = AiModel(
             id = "gpt-5.4-codex",
             displayName = "GPT-5.4 Codex",
             baseName = "OpenAI",
             description = "OpenAI · 200k context"
         )
-        assertTrue(modelCardDescription(codexWithoutApiDesc, arabic = false).contains("OpenAI", ignoreCase = true))
-        assertTrue(modelCardDescription(codexWithoutApiDesc, arabic = true).contains("OpenAI"))
+        assertEquals("200k context", modelCardDescription(metadataDesc))
 
-        val futureOpus = AiModel(
-            id = "claude-opus-5-0",
-            displayName = "Claude Opus 5",
-            baseName = "Claude Opus 5",
-            description = "Anthropic Claude via Antigravity"
+        val genericGemini = AiModel(
+            id = "gemini-2.5-flash",
+            displayName = "Gemini 2.5 Flash",
+            baseName = "Gemini 2.5 Flash",
+            contextLimit = 1_000_000,
+            supportsThinking = true,
+            description = "Google Gemini via Antigravity"
         )
-        assertTrue(modelCardDescription(futureOpus, arabic = false).contains("complex reasoning", ignoreCase = true))
-        assertTrue(modelCardDescription(futureOpus, arabic = true).contains("للتفكير المعقد"))
+        assertEquals(modelSpecsLine(genericGemini), modelCardDescription(genericGemini))
+        assertFalse(modelCardDescription(genericGemini).contains("workhorse", ignoreCase = true))
 
-        val longUnknown = AiModel(
+        val blankModel = AiModel(
             id = "custom-model-v1",
             displayName = "Custom V1",
             baseName = "Custom V1",
-            description = "Compact assistant for drafts. Extra details that would wrap past two lines in a card."
+            description = ""
         )
-        assertEquals("Compact assistant for drafts", modelCardDescription(longUnknown, arabic = false))
+        assertEquals(modelSpecsLine(blankModel), modelCardDescription(blankModel))
 
         assertEquals("5h 85%", formatCardQuotaBadge(QuotaWindowUi("5h", 0.854f, oneDecimal = true)))
         assertEquals("7d 100%", formatCardQuotaBadge(QuotaWindowUi("7d", 1f)))

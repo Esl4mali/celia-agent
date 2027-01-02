@@ -642,6 +642,8 @@ func run(options devicelink.Options, args []string) int {
 			Agent:        in.Agent,
 			Project:      in.Project,
 			ModeOverride: in.ModeOverride,
+			Turn:         in.Turn,
+			SentSkills:   in.SentSkills,
 		})
 		return memory.SkillRouteResult{
 			Mode:             r.Mode,

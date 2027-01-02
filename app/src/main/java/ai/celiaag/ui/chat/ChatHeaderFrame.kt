@@ -20,6 +20,8 @@ internal fun ChatHeaderFrame(
     end: @Composable () -> Unit,
     center: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Chat header: the title sits right after the start actions (breadcrumb style) instead of centered. */
+    startAligned: Boolean = false,
 ) {
     Layout(
         content = {
@@ -33,13 +35,17 @@ internal fun ChatHeaderFrame(
         val left = startSlot.measure(loose)
         val right = endSlot.measure(loose)
         val margin = maxOf(left.width, right.width) + ChatTitleGap.roundToPx()
-        val middle = centerSlot.measure(loose.copy(maxWidth = (constraints.maxWidth - 2 * margin).coerceAtLeast(0)))
+        val gap = ChatTitleGap.roundToPx()
+        val room = if (startAligned) constraints.maxWidth - left.width - right.width - 2 * gap
+            else constraints.maxWidth - 2 * margin
+        val middle = centerSlot.measure(loose.copy(maxWidth = room.coerceAtLeast(0)))
         val height = maxOf(HeaderMinHeight.roundToPx(), left.height, right.height, middle.height)
             .coerceAtMost(constraints.maxHeight)
         layout(constraints.maxWidth, height) {
             left.placeRelative(0, (height - left.height) / 2)
             right.placeRelative(constraints.maxWidth - right.width, (height - right.height) / 2)
-            middle.placeRelative((constraints.maxWidth - middle.width) / 2, (height - middle.height) / 2)
+            middle.placeRelative(if (startAligned) left.width + gap else (constraints.maxWidth - middle.width) / 2,
+                (height - middle.height) / 2)
         }
     }
 }

@@ -143,7 +143,18 @@ fun AgyModelPicker(
                         selected = isActive,
                         accent = accent,
                         onClick = { pick(target.model.id) },
-                        quota = cardQuota
+                        quota = cardQuota,
+                        tiers = if (family.variants.size > 1) {
+                            {
+                                ModelTierRow(
+                                    familyName = family.baseName,
+                                    variants = family.variants,
+                                    selectedModelId = selectedModelId,
+                                    accent = accent,
+                                    onSelect = { pick(it) }
+                                )
+                            }
+                        } else null
                     )
                 }
             }

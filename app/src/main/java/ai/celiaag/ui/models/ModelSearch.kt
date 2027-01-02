@@ -2,6 +2,7 @@ package ai.celiaag.ui.models
 
 import ai.celiaag.i18n.L
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -55,7 +56,8 @@ internal fun ModelSearch(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         onKeyboardAction = { keyboard?.hide() },
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).focusRequester(requester)
-            .background(scheme.onSurface.copy(alpha = .07f), RoundedCornerShape(16.dp))
+            .background(scheme.surfaceContainerLow, RoundedCornerShape(12.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
             .semantics { contentDescription = hint },
         decorator = { field ->
             Row(

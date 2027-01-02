@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -418,10 +419,14 @@ private fun BoxScope.AnchoredMenu(
         (fullTransform || surfaceConfig.basicMenuMotion) &&
         (rememberCoroutineScope().coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor ?: 1f) > 0f
     val expandFromAnchor = motion && fullTransform
-    val paint = if (scene == null) {
-        Modifier.solidDropdown(shape, AppColors.card.copy(alpha = 1f))
-    } else {
-        Modifier.uiGlassPanel(scene, shape, popup = true).clip(shape)
+    val paint = when {
+        entry.kind == ChatMenuKind.Models -> {
+            val backing = AppColors.card.copy(alpha = 0.96f)
+            if (scene == null) Modifier.solidDropdown(shape, backing)
+            else Modifier.uiGlassPanel(scene, shape, popup = true).clip(shape).background(backing)
+        }
+        scene == null -> Modifier.solidDropdown(shape, AppColors.card.copy(alpha = 1f))
+        else -> Modifier.uiGlassPanel(scene, shape, popup = true).clip(shape)
     }
     AnimatedVisibility(
         visible = entry.shown,

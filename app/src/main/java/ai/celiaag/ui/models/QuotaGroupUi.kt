@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,7 +77,8 @@ internal fun ModelUsageSummary(usage: ModelUsage) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().padding(bottom = 6.dp)
-            .background(colors.onSurface.copy(alpha = .045f), RoundedCornerShape(14.dp))
+            .background(colors.surfaceContainerLow, RoundedCornerShape(12.dp))
+            .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {

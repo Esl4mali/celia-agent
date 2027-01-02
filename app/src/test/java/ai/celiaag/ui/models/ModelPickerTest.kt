@@ -139,4 +139,26 @@ class ModelPickerTest {
         assertEquals("5h 85%", formatCardQuotaBadge(QuotaWindowUi("5h", 0.854f, oneDecimal = true)))
         assertEquals("7d 100%", formatCardQuotaBadge(QuotaWindowUi("7d", 1f)))
     }
+
+    @Test fun shortTierLabelsAndSiblingDescriptionFallback() {
+        assertEquals("Min", shortTierLabel("Minimal"))
+        assertEquals("X-Low", shortTierLabel("Extra Low"))
+        assertEquals("Low", shortTierLabel("Low"))
+        assertEquals("Med", shortTierLabel("Medium"))
+        assertEquals("Med", shortTierLabel("Med"))
+        assertEquals("High", shortTierLabel("High"))
+        assertEquals("X-High", shortTierLabel("Extra High"))
+        assertEquals("X-High", shortTierLabel("xhigh"))
+        assertEquals("Max", shortTierLabel("Max"))
+        assertEquals("Turbo", shortTierLabel("Turbo"))
+
+        val active = model("high").copy(description = "Google Gemini via Antigravity")
+        val sibling = model("low").copy(description = "Fast reasoning model")
+        val variants = listOf(ModelVariant(sibling, "Low"), ModelVariant(active, "High"))
+        assertEquals("Fast reasoning model", modelCardDescription(active, variants))
+
+        val blankActive = model("medium").copy(description = "")
+        val variants2 = listOf(ModelVariant(blankActive, "Medium"), ModelVariant(sibling, "Low"))
+        assertEquals("Fast reasoning model", modelCardDescription(blankActive, variants2))
+    }
 }

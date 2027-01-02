@@ -77,14 +77,13 @@ internal fun Modifier.composerPanel(voice: Boolean, cancelling: Boolean, translu
     val page = if (allowGlass) LocalChatPage.current else null
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < .5f
-    val shape = remember { GlassShape(24.dp) }
-    val width by animateDpAsState(if (voice) 1.dp else .5.dp, tween(160), label = "Voice rim width")
+    val shape = remember { GlassShape(8.dp) }
+    val width by animateDpAsState(if (voice) 1.dp else 1.dp, tween(160), label = "Voice rim width")
     val rim by animateColorAsState(
         when {
             cancelling -> colors.error.copy(alpha = .45f)
             voice -> colors.primary.copy(alpha = .38f)
-            page != null -> Color.Transparent
-            else -> colors.outline.copy(alpha = .5f)
+            else -> colors.outlineVariant
         }, tween(180), label = "Voice rim"
     )
     if (page == null) {

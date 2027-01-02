@@ -320,10 +320,11 @@ object ThemeTokens {
 
 /** The themes that come with the app. */
 object BuiltInThemes {
-    const val LIGHT_DEFAULT = "celia_light"
-    const val DARK_DEFAULT = "discord"
+    const val LIGHT_DEFAULT = "opencode_light"
+    const val DARK_DEFAULT = "opencode_dark"
     /** The original Celia dark look (no longer the default; the id stays so a saved choice still finds it). */
     private const val CELIA_DARK = "celia_dark"
+    private const val CELIA_LIGHT = "celia_light"
 
     /** How many themes at the top of each side's list are marked as recommended (the first is the default). */
     const val RECOMMENDED_COUNT = 3
@@ -333,7 +334,7 @@ object BuiltInThemes {
 
     /** The original Celia look, exactly as before themes existed (other Material slots stay at Material's defaults). */
     private fun celia(dark: Boolean) = AppTheme(
-        id = if (dark) CELIA_DARK else LIGHT_DEFAULT,
+        id = if (dark) CELIA_DARK else CELIA_LIGHT,
         name = if (dark) L.theme.appTheme.amberNight else L.theme.appTheme.porcelain,
         dark = dark, builtIn = true,
         about = if (dark) L.theme.appTheme.celiasOriginalWarmDarkLookWith else L.theme.appTheme.celiasOriginalCleanLightLookWith,
@@ -453,10 +454,28 @@ object BuiltInThemes {
         return AppTheme(id = id, name = name, dark = dark, about = about, builtIn = true, colors = m)
     }
 
+    /** OpenCode's own palette (packages/tui/src/theme/assets/opencode.json): flat neutral surfaces, thin borders. */
+    private fun openCode(dark: Boolean): AppTheme {
+        val t = if (dark) seeded(DARK_DEFAULT, "OpenCode", "", true,
+            0xFF0A0A0A, 0xFF0A0A0A, 0xFF141414, 0xFF1E1E1E, 0xFFEEEEEE, 0xFF808080,
+            0xFFFAB283, 0xFF5C9CF5, 0xFF9D7CD8, 0xFF7FD88F, 0xFFF5A742, 0xFFE06C75, 0xFF56B6C2,
+            0xFF141414, listOf(0xFF9D7CD8, 0xFFE5C07B, 0xFF7FD88F, 0xFFF5A742, 0xFF808080, 0xFFFAB283, 0xFFE5C07B, 0xFFEEEEEE))
+        else seeded(LIGHT_DEFAULT, "OpenCode Light", "", false,
+            0xFFFFFFFF, 0xFFFFFFFF, 0xFFFAFAFA, 0xFFF5F5F5, 0xFF1A1A1A, 0xFF6E6E6E,
+            0xFF3B7DD8, 0xFF7B5BB6, 0xFFD68C27, 0xFF3D9A57, 0xFFD68C27, 0xFFD1383D, 0xFF318795,
+            0xFFFAFAFA, listOf(0xFFD68C27, 0xFFB0851F, 0xFF3D9A57, 0xFFD68C27, 0xFF8A8A8A, 0xFF3B7DD8, 0xFFB0851F, 0xFF1A1A1A))
+        val line = if (dark) 0xFF282828 else 0xFFE5E5E5
+        val lines = t.copy(colors = t.colors + mapOf(
+            "outline" to if (dark) 0xFF484848 else 0xFFB8B8B8, "outline_variant" to line, "border" to line,
+            "user_bubble" to if (dark) 0xFF141414 else 0xFFF5F5F5))
+        return if (dark) lines else lines.lightTerminal()
+    }
+
     val all: List<AppTheme> by lazy {
         listOf(
             // light, best first: the first is the default and the first RECOMMENDED_COUNT are marked as recommended. The
             // themes with a wallpaper come right after the default (TEST)
+            openCode(false),
             celia(false),
             seeded("lavender", L.theme.appTheme.lavender, L.theme.appTheme.softLilacWithAVioletAccent, false,
                 0xFFF8F6FD, 0xFFF8F6FD, 0xFFFFFFFF, 0xFFECE7F8, 0xFF241B3A, 0xFF655B7F,
@@ -523,6 +542,7 @@ object BuiltInThemes {
                 0xFF268BD2, 0xFF2AA198, 0xFF6C71C4, 0xFF859900, 0xFFB58900, 0xFFDC322F, 0xFF268BD2,
                 0xFF002B36, listOf(0xFF859900, 0xFFB58900, 0xFF2AA198, 0xFFD33682, 0xFF657B83, 0xFF268BD2, 0xFFCB4B16, 0xFF93A1A1)),
             // dark: the same
+            openCode(true),
             discord(),
             seeded("obsidian", L.theme.appTheme.obsidian, L.theme.appTheme.refinedDeepBlackWithLayeredSurfaces, true,
                 0xFF0D0E12, 0xFF0D0E12, 0xFF16181D, 0xFF1F2229, 0xFFECEDF0, 0xFF9297A3,

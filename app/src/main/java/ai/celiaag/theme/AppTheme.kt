@@ -467,7 +467,8 @@ object BuiltInThemes {
         val line = if (dark) 0xFF282828 else 0xFFE5E5E5
         val lines = t.copy(colors = t.colors + mapOf(
             "outline" to if (dark) 0xFF484848 else 0xFFB8B8B8, "outline_variant" to line, "border" to line,
-            "user_bubble" to if (dark) 0xFF141414 else 0xFFF5F5F5))
+            "user_bubble" to if (dark) 0xFF141414 else 0xFFF5F5F5,
+            "surface_container_low" to if (dark) 0xFF141414 else 0xFFFAFAFA))
         return if (dark) lines else lines.lightTerminal()
     }
 

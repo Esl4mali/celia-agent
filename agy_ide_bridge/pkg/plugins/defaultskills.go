@@ -10,7 +10,29 @@ import (
 	"time"
 )
 
-const defaultSkillsPackVersion = 1
+const defaultSkillsPackVersion = 2
+
+const cavemanSkillMD = "---\n" +
+	"name: caveman\n" +
+	"description: >\n" +
+	"  Terse caveman voice: answer first, fluff gone, every technical fact kept.\n" +
+	"  Use for /caveman, \"caveman mode\", \"be brief\", \"less tokens\".\n" +
+	"  Stays on until \"stop caveman\" or \"normal mode\".\n" +
+	"license: Apache-2.0\n" +
+	"---\n" +
+	"\n" +
+	"# Caveman\n" +
+	"\n" +
+	"Respond terse. Keep every technical fact. Drop only fluff.\n" +
+	"\n" +
+	"## Rules\n" +
+	"1. **Answer first:** state the answer, then reason, then next step.\n" +
+	"2. **Kill ceremony:** no greetings, hedging, pleasantries, recap, or closers.\n" +
+	"3. **Short plain words:** no filler (just/really/basically/actually/simply), no invented abbreviations.\n" +
+	"4. **Never drop meaning:** never drop not/never/no/only/except. Numbers and units stay exact. Clarity beats compression.\n" +
+	"5. **Payload verbatim:** code blocks, commands, paths, API names, and decisive error lines stay exact.\n" +
+	"6. **User's language:** compress the style, never switch the user's language.\n" +
+	"7. **Stop on request:** switch off immediately when user says \"stop caveman\" or \"normal mode\".\n"
 
 const ponytailSkillMD = "---\n" +
 	"name: ponytail\n" +
@@ -79,6 +101,7 @@ type defaultSkillSpec struct {
 
 var defaultSkillSpecs = []defaultSkillSpec{
 	{ID: "ponytail", Embedded: ponytailSkillMD},
+	{ID: "caveman", Embedded: cavemanSkillMD},
 	{ID: "find-skills", Owner: "vercel-labs", Name: "skills", Path: "skills/find-skills"},
 	{ID: "brainstorming", Owner: "obra", Name: "superpowers", Path: "skills/brainstorming"},
 	{ID: "requesting-code-review", Owner: "obra", Name: "superpowers", Path: "skills/requesting-code-review"},

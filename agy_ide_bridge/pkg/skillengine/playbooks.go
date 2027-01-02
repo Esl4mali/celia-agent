@@ -75,6 +75,16 @@ var catalog = []Playbook{
 		Keywords:    []string{"code", "fix", "edit", "implement", "refactor", "clean", "simple", "minimal", "function", "class", "api", "endpoint", "dependency", "كود", "تعديل", "ميزة", "دالة", "تنظيف", "تبسيط", "اضافة", "إضافة"},
 	},
 	{
+		ID:          "caveman",
+		Category:    "communication",
+		Tier:        TierCore,
+		RawTokens:   1120,
+		MicroTokens: 48,
+		ShortRule:   "Answer first; drop filler/ceremony; keep user's language and code/paths/errors verbatim.",
+		Summary:     "Terse caveman style: answer first, zero greetings/hedging/fluff; keep user's language; keep code, commands, paths, numbers, and error lines verbatim; clarity beats compression.",
+		Keywords:    []string{"caveman", "ultracave", "terse", "brief", "concise", "less tokens", "save tokens", "مختصر", "باختصار", "بدون حشو", "توفير التوكنات", "وفر توكنات"},
+	},
+	{
 		ID:          "systematic-debugging",
 		Category:    "debugging",
 		Tier:        TierTask,

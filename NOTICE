@@ -6,4 +6,5 @@ Copyright (C) 2026 Santosh Kurmi and contributors. GPL-3.0 or any later version.
 Celia Agent is a separate project and is not endorsed by the authors of AntiGem.
 
 Arabic translation based on work by AbdulAziz-Hatem.
+Caveman concise output skill adapted from JuliusBrussee/caveman (Apache-2.0).
 Other third-party notices are in app/src/main/assets/licenses.

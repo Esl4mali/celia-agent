@@ -14,11 +14,11 @@
     "Faster page and step animations"
   ],
   "is_critical": false,
-  "published_at": "2027-01-02T06:29:20Z",
+  "published_at": "2027-01-02T07:16:13Z",
   "assets": {
     "Celia-Agent-v1.0.0.apk": {
-      "size": 27434985,
-      "sha256": "39848d08d026a0738aac4403c2f276a23e569f1cb0347c071989cf8cdd14fd94"
+      "size": 27427961,
+      "sha256": "d2c3a600e83efcdffc08009d52076011c60fcce7449e8cd9c11fce12a1dd5f9f"
     }
   }
 }

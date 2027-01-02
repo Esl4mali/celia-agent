@@ -2,9 +2,12 @@
 // Mangi-11/Eta 0fbbd4b, AgentChatInputBar.kt, 2026-12-15, GPL-3.0.
 package ai.celiaag.ui.components
 
+import ai.celiaag.data.skills.SkillEngineClient
+import ai.celiaag.data.skills.SmartMode
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.i18n.L
 import ai.celiaag.theme.AppColors
+import kotlinx.coroutines.launch
 import ai.celiaag.ui.foundation.LocalReducedMotion
 import ai.celiaag.ui.navigation.LocalWindowNavigation
 import ai.celiaag.ui.settings.settingsSection
@@ -36,6 +39,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -132,6 +138,20 @@ internal fun AgentControlMenu(
 ) {
     val choices = LocalComposerChoices.current ?: return
     val navigation = LocalWindowNavigation.current
+    val scope = rememberCoroutineScope()
+    val smartMode by SkillEngineClient.mode.collectAsState()
+    val smartStatus by SkillEngineClient.status.collectAsState()
+    val smartTint = when (smartMode) {
+        SmartMode.SAVER -> AppColors.success
+        SmartMode.PRO -> AppColors.warning
+        SmartMode.AUTO -> MaterialTheme.colorScheme.primary
+    }
+    val smartIcon = when (smartMode) {
+        SmartMode.SAVER -> Icons.Outlined.Bolt
+        SmartMode.PRO -> Icons.Outlined.Psychology
+        SmartMode.AUTO -> Icons.Outlined.AutoAwesome
+    }
+    LaunchedEffect(Unit) { SkillEngineClient.refresh() }
     val button = ControlsButtonState(agent, indicator, status)
     SideEffect {
         choices.controlsButton = button
@@ -147,7 +167,28 @@ internal fun AgentControlMenu(
     if (LocalShowControlChips.current) {
         key(choices, agent) {
             val chips = remember { AgentMenuScope(choices, null, agent) }
-            ControlChipRow { chips.content() }
+            ControlChipRow {
+                chips.content()
+                chips.Choice(
+                    title = "Smart Mode",
+                    icon = smartIcon,
+                    value = smartMode.label,
+                    tint = smartTint,
+                    options = SmartMode.entries,
+                    selected = smartMode,
+                    label = { it.label },
+                    detail = { it.detail },
+                    chipOrder = ChipOrder.Extra,
+                    optionIcon = {
+                        when (it) {
+                            SmartMode.AUTO -> Icons.Outlined.AutoAwesome
+                            SmartMode.SAVER -> Icons.Outlined.Bolt
+                            SmartMode.PRO -> Icons.Outlined.Psychology
+                        }
+                    },
+                    select = { next -> scope.launch { SkillEngineClient.setMode(next) } }
+                )
+            }
         }
     }
     ChatDropdownMenu(
@@ -211,6 +252,28 @@ internal fun AgentControlMenu(
                 }
                 ChatMenuDivider()
                 menu.content()
+                if (currentPage == null) {
+                    val saved = smartStatus?.stats?.rawTokensAvoided ?: 0
+                    val valueLabel = if (saved > 0) "${smartMode.label} · ${SkillEngineClient.formatSavedTokens(saved)}" else smartMode.label
+                    menu.Choice(
+                        title = "Smart Mode",
+                        icon = smartIcon,
+                        value = valueLabel,
+                        tint = smartTint,
+                        options = SmartMode.entries,
+                        selected = smartMode,
+                        label = { it.label },
+                        detail = { it.detail },
+                        optionIcon = {
+                            when (it) {
+                                SmartMode.AUTO -> Icons.Outlined.AutoAwesome
+                                SmartMode.SAVER -> Icons.Outlined.Bolt
+                                SmartMode.PRO -> Icons.Outlined.Psychology
+                            }
+                        },
+                        select = { next -> scope.launch { SkillEngineClient.setMode(next) } }
+                    )
+                }
                 if (currentPage == null && choices.prompts.available) {
                     ChatMenuDivider()
                     menu.Action(
@@ -364,6 +427,7 @@ internal class AgentMenuScope(
         options: List<T>, selected: T, label: (T) -> String,
         enabled: Boolean = true, off: ((T) -> Boolean)? = null,
         effortChip: Boolean = false,
+        chipOrder: ChipOrder? = null,
         detail: ((T) -> String?)? = null,
         optionIcon: ((T) -> ImageVector?)? = null,
         select: (T) -> Unit
@@ -397,7 +461,7 @@ internal class AgentMenuScope(
             }
         }
         if (chipAgent != null) {
-            ChipChoice(title, icon, value, if (effortChip) ChipOrder.Effort else ChipOrder.Mode, tint, hasDetails = detail != null, options = rows)
+            ChipChoice(title, icon, value, chipOrder ?: if (effortChip) ChipOrder.Effort else ChipOrder.Mode, tint, hasDetails = detail != null, options = rows)
         } else {
             Section(title, icon, value, tint) { rows { choices.controlsOpen = false } }
         }

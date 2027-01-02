@@ -43,6 +43,10 @@ object AgentMemory {
     /** Keep a cleaned copy of every chat (the user's messages and the replies) the agents can look up. Off by default. */
     val saveHistory: StateFlow<Boolean> = _saveHistory.asStateFlow()
 
+    private val _smartMode = MutableStateFlow("auto")
+    /** Smart Skill & Token Engine mode sent with every new chat: auto | saver | pro. */
+    val smartMode: StateFlow<String> = _smartMode.asStateFlow()
+
     private val _changes = MutableStateFlow(0)
     /** Bumps when memories changed (a reply saved one, or the settings screen did): lists reload. */
     val changes: StateFlow<Int> = _changes.asStateFlow()
@@ -60,6 +64,9 @@ object AgentMemory {
         _listLimit.value = p.getInt("list_limit", DEFAULT_LIST_LIMIT).coerceIn(0, MAX_LIST_LIMIT)
         // off unless the user turns it on; someone who turned memory on before it was on by default had history with it
         _saveHistory.value = if (p.contains("save_history")) p.getBoolean("save_history", false) else p.getBoolean("enabled", false)
+        val savedMode = p.getString("smart_mode", "auto")?.takeIf { it in setOf("auto", "saver", "pro") } ?: "auto"
+        _smartMode.value = savedMode
+        ai.celiaag.data.skills.SkillEngineClient.syncLocalMode(savedMode)
         synchronized(resend) { p.getStringSet("resend", emptySet())?.let { resend.addAll(it) } }
         sp = p
     }
@@ -82,6 +89,13 @@ object AgentMemory {
     fun setSaveHistory(on: Boolean) {
         _saveHistory.value = on
         sp?.edit()?.putBoolean("save_history", on)?.apply()
+    }
+
+    fun setSmartMode(mode: String) {
+        val norm = mode.lowercase().takeIf { it in setOf("auto", "saver", "pro") } ?: "auto"
+        if (_smartMode.value == norm) return
+        _smartMode.value = norm
+        sp?.edit()?.putString("smart_mode", norm)?.apply()
     }
 
     fun changed() = _changes.update { it + 1 }
@@ -130,7 +144,8 @@ object AgentMemory {
             message = typed,
             limit = _listLimit.value,
             history = _saveHistory.value,
-            timeoutMs = waitMs()
+            timeoutMs = waitMs(),
+            mode = _smartMode.value
         ).onFailure { android.util.Log.w("AgentMemory", "no memory text for this message: ${it.message}") }
             .getOrNull()?.takeIf { it.isNotBlank() }
 }

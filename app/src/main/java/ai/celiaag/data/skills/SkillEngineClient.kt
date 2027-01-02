@@ -1,0 +1,134 @@
+package ai.celiaag.data.skills
+
+import ai.celiaag.data.memory.AgentMemory
+import ai.celiaag.data.preferences.AuthPreferences
+import ai.celiaag.data.remote.AgyBridgeService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+enum class SmartMode(val wire: String, val label: String, val detail: String) {
+    AUTO("auto", "Auto", "Local 0-token routing + compact playbooks (~90% fewer skill tokens)"),
+    SAVER("saver", "Saver", "Compact memory, zero skill injection for maximum quota savings"),
+    PRO("pro", "Pro", "Up to 3 distilled playbooks + local UX script guidance");
+
+    companion object {
+        fun fromWire(raw: String?): SmartMode =
+            entries.firstOrNull { it.wire.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
+    }
+}
+
+@Serializable
+data class SkillEngineConfigDto(
+    val mode: String = "auto",
+    @SerialName("local_scripts") val localScripts: Boolean = true,
+    @SerialName("disabled_skills") val disabledSkills: List<String> = emptyList()
+)
+
+@Serializable
+data class SkillEngineStatsDto(
+    @SerialName("turns_routed") val turnsRouted: Int = 0,
+    @SerialName("raw_tokens_avoided") val rawTokensAvoided: Int = 0,
+    @SerialName("injected_tokens") val injectedTokens: Int = 0,
+    @SerialName("last_mode") val lastMode: String = "",
+    @SerialName("last_intent") val lastIntent: String = "",
+    @SerialName("last_skills") val lastSkills: List<String> = emptyList(),
+    @SerialName("last_saved_tokens") val lastSavedTokens: Int = 0,
+    @SerialName("updated_at") val updatedAt: String = ""
+)
+
+@Serializable
+data class SkillEngineStatusResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val config: SkillEngineConfigDto = SkillEngineConfigDto(),
+    val stats: SkillEngineStatsDto = SkillEngineStatsDto(),
+    @SerialName("installed_count") val installedCount: Int = 0,
+    @SerialName("total_catalog") val totalCatalog: Int = 0
+)
+
+/** Bridge client for `/api/skill-engine/*`: smart routing mode, local scripts toggle, and token savings stats. */
+object SkillEngineClient {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+    private val jsonType = "application/json".toMediaType()
+
+    private val _status = MutableStateFlow<SkillEngineStatusResponse?>(null)
+    val status: StateFlow<SkillEngineStatusResponse?> = _status.asStateFlow()
+
+    private val _mode = MutableStateFlow(SmartMode.AUTO)
+    val mode: StateFlow<SmartMode> = _mode.asStateFlow()
+
+    private fun url(path: String) = AuthPreferences.currentBridgeHttpUrl.trimEnd('/') + "/api/skill-engine" + path
+
+    private suspend fun send(request: Request): String = withContext(Dispatchers.IO) {
+        AgyBridgeService.instance.client.newCall(request).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!text.trimStart().startsWith("{")) error("HTTP ${resp.code}")
+            text
+        }
+    }
+
+    fun syncLocalMode(raw: String) {
+        _mode.value = SmartMode.fromWire(raw)
+    }
+
+    fun formatSavedTokens(tokens: Int): String = when {
+        tokens >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", tokens / 1_000_000.0)
+        tokens >= 1_000 -> String.format(java.util.Locale.US, "%.1fK", tokens / 1_000.0)
+        else -> tokens.toString()
+    }
+
+    suspend fun refresh(): Result<SkillEngineStatusResponse> = runCatching {
+        val res: SkillEngineStatusResponse = json.decodeFromString(
+            send(Request.Builder().url(url("/status")).get().build())
+        )
+        if (res.success) {
+            _status.value = res
+            val next = SmartMode.fromWire(res.config.mode)
+            _mode.value = next
+            AgentMemory.setSmartMode(next.wire)
+        }
+        res
+    }
+
+    suspend fun setMode(next: SmartMode): Result<SkillEngineStatusResponse> = runCatching {
+        _mode.value = next
+        AgentMemory.setSmartMode(next.wire)
+        val body = buildJsonObject { put("mode", next.wire) }
+        val res: SkillEngineStatusResponse = json.decodeFromString(
+            send(Request.Builder().url(url("/config")).post(body.toString().toRequestBody(jsonType)).build())
+        )
+        if (!res.success) error(res.error ?: "Could not update smart mode")
+        _status.value = res
+        res
+    }
+
+    suspend fun setLocalScripts(enabled: Boolean): Result<SkillEngineStatusResponse> = runCatching {
+        val body = buildJsonObject { put("local_scripts", enabled) }
+        val res: SkillEngineStatusResponse = json.decodeFromString(
+            send(Request.Builder().url(url("/config")).post(body.toString().toRequestBody(jsonType)).build())
+        )
+        if (!res.success) error(res.error ?: "Could not update local scripts")
+        _status.value = res
+        res
+    }
+
+    suspend fun resetStats(): Result<SkillEngineStatusResponse> = runCatching {
+        val res: SkillEngineStatusResponse = json.decodeFromString(
+            send(Request.Builder().url(url("/reset-stats")).post("{}".toRequestBody(jsonType)).build())
+        )
+        if (!res.success) error(res.error ?: "Could not reset stats")
+        _status.value = res
+        res
+    }
+}

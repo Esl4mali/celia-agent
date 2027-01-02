@@ -37,6 +37,8 @@ import ai.celiaag.data.memory.AgentMemory
 import ai.celiaag.data.memory.MemoryBridgeClient
 import ai.celiaag.data.skills.AgentSkillsClient
 import ai.celiaag.data.skills.DefaultSkillsPackResponse
+import ai.celiaag.data.skills.SkillEngineClient
+import ai.celiaag.data.skills.SmartMode
 import ai.celiaag.domain.model.AgentKind
 import ai.celiaag.ui.components.bouncyVerticalScroll
 import ai.celiaag.ui.components.label
@@ -123,7 +125,7 @@ internal fun AgentMemoryScreen(open: (SettingsSection) -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        DefaultSkillsPackCard()
+        SmartSkillsEngineCard()
         Spacer(Modifier.height(12.dp))
         PersonalizationCoachCard()
         Spacer(Modifier.height(12.dp))
@@ -135,44 +137,132 @@ internal fun AgentMemoryScreen(open: (SettingsSection) -> Unit) {
 }
 
 @Composable
-private fun DefaultSkillsPackCard() {
+private fun SmartSkillsEngineCard() {
     val scope = rememberCoroutineScope()
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = MaterialTheme.colorScheme
+    val muted = colors.onSurfaceVariant
+    val smartMode by SkillEngineClient.mode.collectAsState()
+    val engine by SkillEngineClient.status.collectAsState()
     var pack by remember { mutableStateOf<DefaultSkillsPackResponse?>(null) }
     var busy by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        SkillEngineClient.refresh()
         AgentSkillsClient.defaultPackStatus().onSuccess { pack = it }
     }
 
-    val p = pack ?: return
-    val allInstalled = p.total > 0 && p.installed >= p.total
-    val working = busy || p.running
+    val p = pack
+    val e = engine
+    val allInstalled = p != null && p.total > 0 && p.installed >= p.total
+    val working = busy || (p?.running == true)
+    val saved = e?.stats?.rawTokensAvoided ?: 0
+    val turns = e?.stats?.turnsRouted ?: 0
+    val readyLabel = if (p != null) "${p.installed}/${p.total}" else if (e != null) "${e.installedCount}/${e.totalCatalog}" else "—"
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = ai.celiaag.ui.settings.components.settingsCardColor(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Default Skills Pack (Auto-Routed)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${p.installed}/${p.total}", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                Text("Smart Skills & Token Engine", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = colors.primary.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        smartMode.label,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary
+                    )
+                }
             }
-            Text(
-                "Shared curated skills linked to all agents (~/.agents/skills) with automatic invocation and conflict cleanup.",
-                fontSize = 12.sp, lineHeight = 16.sp, color = muted
-            )
-            if (p.conflicts.isNotEmpty()) {
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmartMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = smartMode == m,
+                        onClick = { scope.launch { SkillEngineClient.setMode(m) } },
+                        label = { Text(m.label, fontSize = 12.5.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+            Text(smartMode.detail, fontSize = 12.sp, lineHeight = 16.sp, color = muted)
+
+            // Plain tonal metrics strip (no nested bordered card)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainerHighest.copy(alpha = 0.45f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Tokens Saved", fontSize = 11.sp, color = muted)
+                    Text(
+                        SkillEngineClient.formatSavedTokens(saved),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Routed", fontSize = 11.sp, color = muted)
+                    Text(
+                        turns.toString(),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Skills Ready", fontSize = 11.sp, color = muted)
+                    Text(
+                        readyLabel,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+
+            if (e != null && e.stats.lastSkills.isNotEmpty()) {
                 Text(
-                    "Conflicts detected: ${p.conflicts.joinToString(", ")}",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                    "Last routed (${e.stats.lastIntent}): ${e.stats.lastSkills.joinToString(", ")}",
+                    fontSize = 11.5.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            if (e != null) {
+                SettingsSwitch(
+                    title = "Local Script Helpers (0 LLM tokens)",
+                    checked = e.config.localScripts,
+                    onChange = { on -> scope.launch { SkillEngineClient.setLocalScripts(on) } },
+                    hint = "Runs offline UI/UX search locally in <2.5s instead of loading large SKILL.md files",
+                    horizontalPadding = 0.dp
+                )
+            }
+
+            if (p != null && p.conflicts.isNotEmpty()) {
+                Text(
+                    "Conflicts detected: ${p.conflicts.joinToString(", ")}",
+                    fontSize = 12.sp, color = colors.error
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
                     enabled = !working,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     onClick = {
                         busy = true
                         statusMsg = null
@@ -183,6 +273,7 @@ private fun DefaultSkillsPackCard() {
                                     pack = res
                                     statusMsg = "Synced ${res.installed}/${res.total}" +
                                         (if (res.cleaned.isNotEmpty()) " · cleaned ${res.cleaned.size}" else "")
+                                    SkillEngineClient.refresh()
                                 }
                                 .onFailure { err ->
                                     isError = true
@@ -199,23 +290,29 @@ private fun DefaultSkillsPackCard() {
                     Text(
                         when {
                             working -> "Syncing…"
-                            allInstalled && p.conflicts.isEmpty() -> "Update Pack"
-                            else -> "Sync & Clean Now"
+                            allInstalled && (p?.conflicts?.isEmpty() != false) -> "Update Pack"
+                            else -> "Sync & Clean Pack"
                         },
                         fontSize = 12.5.sp
                     )
                 }
-                val msg = statusMsg ?: p.lastError.takeIf { it.isNotBlank() }
-                if (msg != null) {
-                    Text(
-                        msg,
-                        fontSize = 12.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (isError || (statusMsg == null && p.lastError.isNotBlank()))
-                            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                    )
+                if (turns > 0) {
+                    TextButton(
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = { scope.launch { SkillEngineClient.resetStats() } }
+                    ) { Text("Reset Stats", fontSize = 12.sp) }
                 }
+            }
+            val msg = statusMsg ?: p?.lastError?.takeIf { it.isNotBlank() }
+            if (msg != null) {
+                Text(
+                    msg,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (isError || (statusMsg == null && p?.lastError?.isNotBlank() == true))
+                        colors.error else colors.primary
+                )
             }
         }
     }

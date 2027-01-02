@@ -152,11 +152,11 @@ object MemoryBridgeClient {
     // ------------------------------------------------------------------ chats
 
     /** The memory text for a chat's first message; the call gives up after [timeoutMs]. */
-    suspend fun context(project: String?, agent: AgentKind, message: String, limit: Int, history: Boolean, timeoutMs: Long): Result<String> {
+    suspend fun context(project: String?, agent: AgentKind, message: String, limit: Int, history: Boolean, timeoutMs: Long, mode: String = "auto"): Result<String> {
         val http = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         val body = JSONObject()
             .put("project", project.orEmpty()).put("agent", agent.name.lowercase()).put("message", message)
-            .put("limit", limit).put("history", history)
+            .put("limit", limit).put("history", history).put("mode", mode)
         return post("/context", body, http).mapCatching { it["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
     }
 

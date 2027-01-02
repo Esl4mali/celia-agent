@@ -13,6 +13,7 @@ import ai.celiaag.ui.settings.navigationGroup
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ internal fun SettingsHome(access: SettingsAvailability, open: (SettingsSection) 
     )
     val ai = listOf(
         row(AGENTS, icons.Agents, blue),
+        row(AGENT_MEMORY, Icons.Outlined.Memory, amber),
         row(JARVIS, icons.Voice, violet),
         row(TEAMS, icons.Teams, green)
     )

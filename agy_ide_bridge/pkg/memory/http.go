@@ -35,7 +35,21 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		res := m.Context(req)
-		reply(w, map[string]interface{}{"text": res.Text, "always": res.Always, "listed": res.Listed, "more": res.More, "root": m.root}, nil)
+		skills := res.MatchedSkills
+		if skills == nil {
+			skills = []string{}
+		}
+		reply(w, map[string]interface{}{
+			"text":            res.Text,
+			"always":          res.Always,
+			"listed":          res.Listed,
+			"more":            res.More,
+			"mode":            res.Mode,
+			"matched_skills":  skills,
+			"saved_tokens":    res.SavedTokens,
+			"injected_tokens": res.InjectedTokens,
+			"root":            m.root,
+		}, nil)
 	case route == "sync-stream" && r.Method == http.MethodPost:
 		res, err := m.streamSync(w, r)
 		reply(w, map[string]interface{}{"applied": res.Applied, "history_file": res.HistoryFile, "need_full": res.NeedFull, "anchor_id": res.AnchorID, "revision": res.Revision, "replace": res.Replace}, err)

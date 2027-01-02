@@ -44,6 +44,7 @@ import (
 	"gemini-server/pkg/relocate"
 	"gemini-server/pkg/runlog"
 	"gemini-server/pkg/security"
+	"gemini-server/pkg/skillengine"
 	"gemini-server/pkg/term"
 	"gemini-server/pkg/termuxmirrors"
 	"gemini-server/pkg/ws"
@@ -629,8 +630,28 @@ func run(options devicelink.Options, args []string) int {
 	// Project checkpoints: a hidden copy of the project before each chat message (any agent), restore with preview
 	mux.Handle("/api/checkpoints/", checkpoint.NewManager(cfg.HomeDir))
 
+	// Smart Skill & Token Engine: local 0-token routing, compact playbooks, optional local UX helper scripts
+	skillEng := skillengine.New(cfg.HomeDir)
+	mux.Handle("/api/skill-engine/", skillEng)
+
 	// Agent memory: memory files and chat history the agents read (~/.celia/memory), shared by every agent
-	mux.Handle("/api/memory/", memory.NewManager(cfg.HomeDir))
+	memMgr := memory.NewManager(cfg.HomeDir)
+	memMgr.SkillRouter = func(in memory.SkillRouteInput) memory.SkillRouteResult {
+		r := skillEng.Route(skillengine.RouteInput{
+			Message:      in.Message,
+			Agent:        in.Agent,
+			Project:      in.Project,
+			ModeOverride: in.ModeOverride,
+		})
+		return memory.SkillRouteResult{
+			Mode:             r.Mode,
+			Skills:           r.Skills,
+			Block:            r.Block,
+			InjectedTokens:   r.InjectedTokens,
+			RawTokensAvoided: r.RawTokensAvoided,
+		}
+	}
+	mux.Handle("/api/memory/", memMgr)
 
 	// Custom Celia plugins on disk: list, install (ZIP or GitHub repository), update, remove, export
 	pluginMgr := plugins.NewManager(cfg.HomeDir)

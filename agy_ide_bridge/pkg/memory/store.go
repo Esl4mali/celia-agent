@@ -111,9 +111,27 @@ type state struct {
 }
 
 // Manager serves /api/memory/.
+// SkillRouteInput passes prompt context to the decoupled smart skill router.
+type SkillRouteInput struct {
+	Message      string
+	Agent        string
+	Project      string
+	ModeOverride string
+}
+
+// SkillRouteResult carries the compact skill playbook block and honest token savings metrics.
+type SkillRouteResult struct {
+	Mode             string
+	Skills           []string
+	Block            string
+	InjectedTokens   int
+	RawTokensAvoided int
+}
+
 type Manager struct {
-	root      string // ~/.celia/memory
-	statePath string // ~/.celia_bridge/memory/state.json
+	root        string // ~/.celia/memory
+	statePath   string // ~/.celia_bridge/memory/state.json
+	SkillRouter func(SkillRouteInput) SkillRouteResult
 
 	mu           sync.Mutex
 	st           *state

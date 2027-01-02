@@ -566,3 +566,40 @@ func TestAutoSkillsContextSection(t *testing.T) {
 		t.Fatalf("quick prompt should omit auto-invoke section:\n%s", quick)
 	}
 }
+
+func TestContextWithSkillRouterAndSaverMode(t *testing.T) {
+	m, project := setup(t)
+	home := m.homeDir()
+	p := filepath.Join(home, ".agents", "skills", "ponytail", "SKILL.md")
+	if err := writeFileAtomic(p, []byte("---\nname: ponytail\n---\n")); err != nil {
+		t.Fatal(err)
+	}
+	m.SkillRouter = func(in SkillRouteInput) SkillRouteResult {
+		if in.ModeOverride == "saver" {
+			return SkillRouteResult{Mode: "saver"}
+		}
+		return SkillRouteResult{
+			Mode:             "auto",
+			Skills:           []string{"ponytail"},
+			Block:            "### Active Skills (Smart Mode: auto)\n- **ponytail:** Smallest complete change.",
+			InjectedTokens:   18,
+			RawTokensAvoided: 886,
+		}
+	}
+
+	res := m.Context(ContextRequest{Project: project, Message: "refactor this module"})
+	if !strings.Contains(res.Text, "### Active Skills (Smart Mode: auto)") || strings.Contains(res.Text, "### Auto-invoke skills") {
+		t.Fatalf("expected routed block instead of verbose auto list:\n%s", res.Text)
+	}
+	if res.SavedTokens != 886 || len(res.MatchedSkills) != 1 || res.MatchedSkills[0] != "ponytail" {
+		t.Fatalf("unexpected router metadata: %+v", res)
+	}
+
+	saver := m.Context(ContextRequest{Project: project, Message: "refactor this module", Mode: "saver", Limit: 10})
+	if strings.Contains(saver.Text, "### Active Skills") || strings.Contains(saver.Text, "### Auto-invoke skills") {
+		t.Fatalf("saver mode must omit skill blocks:\n%s", saver.Text)
+	}
+	if saver.Mode != "saver" || saver.Listed > 2 {
+		t.Fatalf("unexpected saver result: %+v", saver)
+	}
+}

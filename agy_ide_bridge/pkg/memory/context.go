@@ -24,14 +24,19 @@ type ContextRequest struct {
 	Message string `json:"message"` // what the user typed: ranks the memories
 	Limit   int    `json:"limit"`   // how many memories to list besides the "always" ones
 	History bool   `json:"history"` // chat history is on: tell the agent where past chats are
+	Mode    string `json:"mode,omitempty"` // optional override: auto | saver | pro
 }
 
 // ContextResult is the text the app puts (hidden) in front of the message.
 type ContextResult struct {
-	Text   string `json:"text"`
-	Always int    `json:"always"` // "always" memories included
-	Listed int    `json:"listed"` // memories listed by name
-	More   int    `json:"more"`   // memories of this chat (global + project) not listed
+	Text           string   `json:"text"`
+	Always         int      `json:"always"` // "always" memories included
+	Listed         int      `json:"listed"` // memories listed by name
+	More           int      `json:"more"`   // memories of this chat (global + project) not listed
+	Mode           string   `json:"mode,omitempty"`
+	MatchedSkills  []string `json:"matched_skills,omitempty"`
+	SavedTokens    int      `json:"saved_tokens,omitempty"`
+	InjectedTokens int      `json:"injected_tokens,omitempty"`
 }
 
 // Context builds the memory text for a chat's first message.
@@ -39,13 +44,33 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	project := normPath(req.Project)
 	dir := projectDir(project)
 	quick := isQuickTask(req.Message)
+
+	var routed *SkillRouteResult
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if m.SkillRouter != nil {
+		r := m.SkillRouter(SkillRouteInput{
+			Message:      req.Message,
+			Agent:        req.Agent,
+			Project:      project,
+			ModeOverride: mode,
+		})
+		routed = &r
+		if r.Mode != "" {
+			mode = r.Mode
+		}
+	}
+	saver := mode == "saver"
+
 	limit := req.Limit
 	if limit <= 0 {
-		if quick {
+		if quick || saver {
 			limit = quickTaskLimit
 		} else {
 			limit = defaultLimit
 		}
+	}
+	if saver && limit > 2 {
+		limit = 2
 	}
 	if limit > maxLimit {
 		limit = maxLimit
@@ -53,6 +78,9 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	alwaysBudget := maxAlwaysText
 	if quick {
 		alwaysBudget = quickAlwaysText
+	}
+	if saver {
+		alwaysBudget = 700
 	}
 
 	m.mu.Lock()
@@ -155,13 +183,24 @@ func (m *Manager) Context(req ContextRequest) ContextResult {
 	b.WriteString("```" + BlockLang + "\nfile: name.md\nmode: passive\nscope: " + map[bool]string{true: "project", false: "global"}[dir != ""] + "\ndescription: one line\n---\nFact.\n```\n")
 	b.WriteString("- `mode`: `always` (every chat) or `passive` (listed when relevant). Delete: `file` + `delete: true`.\n")
 	b.WriteString("- Update existing filename instead of duplicating (read first). \"Remember…\"=save, \"Forget…\"=delete; a missing memory was removed on purpose—do not re-save unless asked.")
-	if prof := m.ProfileContextSectionCompact(quick); prof != "" {
+	if prof := m.ProfileContextSectionCompact(quick || saver); prof != "" {
 		b.WriteString("\n")
 		b.WriteString(prof)
 	}
-	if skills := m.AutoSkillsContextSection(quick); skills != "" {
-		b.WriteString("\n")
-		b.WriteString(skills)
+	if routed != nil {
+		res.Mode = routed.Mode
+		res.MatchedSkills = routed.Skills
+		res.SavedTokens = routed.RawTokensAvoided
+		res.InjectedTokens = routed.InjectedTokens
+		if !saver && routed.Block != "" {
+			b.WriteString("\n")
+			b.WriteString(routed.Block)
+		}
+	} else if !saver {
+		if skills := m.AutoSkillsContextSection(quick); skills != "" {
+			b.WriteString("\n")
+			b.WriteString(skills)
+		}
 	}
 	res.Text = b.String()
 	return res

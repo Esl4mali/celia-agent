@@ -67,7 +67,7 @@ internal fun historyCardColor(): Color {
 // The bars are opaque. Fade only the edge facing the list, without sampling any content.
 @Composable
 private fun Modifier.historyBar(state: LazyListState, bottom: Boolean = false): Modifier {
-    val color = MaterialTheme.colorScheme.surfaceVariant
+    val color = MaterialTheme.colorScheme.surfaceContainerLow
     return background(color).pointerInput(Unit) { detectTapGestures { } }.drawWithCache {
         val reach = 20.dp.toPx()
         val start = if (bottom) -reach else size.height

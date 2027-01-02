@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun FolderSelectionBar(actions: FolderActions) {
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         .heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton({ actions.selected.clear() }) { Icon(Icons.Outlined.Close, L.common.cancel) }

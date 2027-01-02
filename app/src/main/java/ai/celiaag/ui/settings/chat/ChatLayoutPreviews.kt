@@ -85,6 +85,7 @@ private fun HeaderStrip(header: HeaderSpec) {
         val scale = (maxWidth / header.width).coerceIn(.65f, 1f)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
             ChatHeaderFrame(
+                startAligned = true,
                 start = { HeaderGlyph(null) },
                 end = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,9 +94,9 @@ private fun HeaderStrip(header: HeaderSpec) {
                 },
                 center = {
                     Column(Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        horizontalAlignment = Alignment.Start) {
                         Text(L.settings.personal.sampleTitle, Modifier.fillMaxWidth(), style = ChatType.title,
-                            textAlign = TextAlign.Center, color = colors.onSurface,
+                            textAlign = TextAlign.Start, color = colors.onSurface,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(11.dp), contentAlignment = Alignment.Center) {

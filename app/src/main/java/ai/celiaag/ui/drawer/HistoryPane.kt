@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +33,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -137,13 +140,18 @@ internal fun HistoryPane(
         drawerContent = {
             ModalDrawerSheet(
                 modifier = Modifier.fillMaxWidth(.82f),
-                drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
-                drawerContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                drawerShape = RectangleShape,
+                drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 drawerContentColor = MaterialTheme.colorScheme.onSurface,
                 drawerTonalElevation = 0.dp,
                 windowInsets = WindowInsets(0, 0, 0, 0)
             ) {
-                Box(Modifier.fillMaxSize().focusRequester(paneFocus).hiddenWhileOffscreen(revealed)) {
+                val divider = MaterialTheme.colorScheme.outlineVariant
+                Box(Modifier.fillMaxSize().focusRequester(paneFocus).hiddenWhileOffscreen(revealed).drawWithContent {
+                    drawContent()
+                    val x = if (layoutDirection == LayoutDirection.Rtl) .5.dp.toPx() else size.width - .5.dp.toPx()
+                    drawLine(divider, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                }) {
                     CompositionLocalProvider(
                         LocalChatLive provides false, LocalChatPage provides null,
                         LocalChatScene provides null, LocalChatKey provides "history"

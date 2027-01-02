@@ -46,6 +46,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPress
@@ -102,8 +104,11 @@ internal fun ChatHeader(
         "more" -> L.chat.screen.chatMenu
         else -> L.chat.screen.newChat
     }
+    val divider = MaterialTheme.colorScheme.outlineVariant
     BoxWithConstraints(
-        Modifier.fillMaxWidth().windowInsetsPadding(chatDrawingInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+        Modifier.fillMaxWidth().drawBehind {
+            drawLine(divider, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+        }.windowInsetsPadding(chatDrawingInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(min = 60.dp).pointerInput(Unit) { detectTapGestures { } }
             .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
     ) {
@@ -112,6 +117,7 @@ internal fun ChatHeader(
         val compactActions = compact && (canChooseProject || showStatus || awakeReasons != null)
 
         ChatHeaderFrame(
+            startAligned = true,
             start = {
                 Box {
                     if (onBack != null) {
@@ -151,7 +157,7 @@ internal fun ChatHeader(
             center = {
                 Column(
                     Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.Start
                 ) {
                     ChatTitle(title, pinTarget)
                     ProjectLine(
@@ -266,7 +272,7 @@ private fun ChatTitle(title: String, pinTarget: Conversation?) {
         modifier = Modifier.semantics(mergeDescendants = true) { heading() }.then(pin)
     ) { text ->
         Text(
-            text, Modifier.fillMaxWidth(), style = ChatType.title, textAlign = TextAlign.Center,
+            text, Modifier.fillMaxWidth(), style = ChatType.title, textAlign = TextAlign.Start,
             color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }

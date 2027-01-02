@@ -95,6 +95,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.sp
 import ai.celiaag.data.remote.AgyHubClient
 import ai.celiaag.domain.model.ChatMessage
@@ -285,6 +288,7 @@ internal fun ChatHistoryDrawer(
     val archivedIds = snapshot.catalog.archivedIds
     val candidates = snapshot.candidates
     val rows = snapshot.rows.items
+    val hasGroups = remember(rows) { rows.any { it is HistoryRow.Workspace } }
     val count = snapshot.count
     val visibleAgents = remember(enabledAgents, snapshot.catalog.agents) {
         val base = enabledAgents.ifEmpty { snapshot.catalog.agents }
@@ -629,7 +633,7 @@ internal fun ChatHistoryDrawer(
 
     Scaffold(
         modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -793,7 +797,8 @@ internal fun ChatHistoryDrawer(
                             isPinned = conv.id in pinnedIds,
                             onTogglePin = if (topLevel) ({ PinnedChats.setPinned(conv.id, conv.id !in pinnedIds) }) else null,
                             claudeActions = claudeActions,
-                            onTerminateInstance = { inst, title -> instanceToTerminate = inst to title }
+                            onTerminateInstance = { inst, title -> instanceToTerminate = inst to title },
+                            grouped = hasGroups
                         )
                     }
                 }
@@ -845,7 +850,7 @@ internal fun HistorySection(
     Row(
         Modifier.fillMaxWidth().semantics { heading() }
             .then(if (expandable) Modifier.clickable(role = Role.Button, onClick = toggle) else Modifier)
-            .padding(start = 12.dp, end = 12.dp, top = if (first) 18.dp else 20.dp, bottom = 6.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (group != null && group.folder != PINNED_GROUP && group.folder != NO_FOLDER) {
@@ -967,6 +972,7 @@ private fun SessionSurface(
     onOpenMenu: (() -> Unit)?,
     onSelect: () -> Unit,
     indent: Dp = 0.dp,
+    guide: Boolean = false,
     content: @Composable RowScope.() -> Unit
 ) {
     RestoreRowFocus(state, key, anchor.focus)
@@ -978,10 +984,17 @@ private fun SessionSurface(
             else -> selectedSessionColor()
         }, tween(150), label = "History selection"
     )
+    val line = colors.outlineVariant
     Row(
-        Modifier.fillMaxWidth().padding(start = indent)
-            .heightIn(min = 42.dp).chatAnchor(anchor, 14.dp, active = menuOpen)
-            .squircleSurface(color = background, cornerRadius = 14.dp)
+        Modifier.fillMaxWidth()
+            // Project groups hang off a thin guide line, on the start side.
+            .then(if (guide) Modifier.drawBehind {
+                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - 6.dp.toPx() else 6.dp.toPx()
+                drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            }.padding(start = 10.dp) else Modifier)
+            .padding(start = indent)
+            .heightIn(min = 36.dp).chatAnchor(anchor, 6.dp, active = menuOpen)
+            .squircleSurface(color = background, cornerRadius = 6.dp)
             .semantics {
                 stateDescription = description
                 selected = selectedRow
@@ -1046,7 +1059,8 @@ private fun ChatHistoryItemRow(
     onTerminateInstance: (ai.celiaag.data.remote.AgyActiveInstance, String) -> Unit,
     isPinned: Boolean,
     onTogglePin: (() -> Unit)?,
-    claudeActions: ClaudeDrawerActions?
+    claudeActions: ClaudeDrawerActions?,
+    grouped: Boolean = false
 ) {
     val conv = row.chat
     val nested = row.depth > 0
@@ -1088,7 +1102,8 @@ private fun ChatHistoryItemRow(
         SessionSurface(
             state, row.key, menuAnchor, if (selecting) folderSelected else isSelected, description, showActions,
             onOpenMenu = if (!selecting && conversationHasActions(conv)) ({ showActions = true }) else null,
-            onSelect = { onSelectConversation(conv.id) }, indent = (row.depth.coerceAtMost(4) * 14).dp
+            onSelect = { onSelectConversation(conv.id) }, indent = (row.depth.coerceAtMost(4) * 14).dp,
+            guide = grouped
         ) {
             if (nested) {
                 Icon(Icons.AutoMirrored.Filled.CallSplit, L.drawer.chatHistoryDrawer.subagent,

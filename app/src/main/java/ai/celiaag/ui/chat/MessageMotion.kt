@@ -9,13 +9,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -205,20 +202,12 @@ internal fun Modifier.answerMargins(
         else -> blockGap(before, item.block)
     }
     val innerBottom = if (isBottom) 9.dp else 0.dp
-    val shape = RoundedCornerShape(
-        topStart = if (isTop) 16.dp else 0.dp,
-        topEnd = if (isTop) 16.dp else 0.dp,
-        bottomStart = if (isBottom) 16.dp else 0.dp,
-        bottomEnd = if (isBottom) 16.dp else 0.dp
-    )
     return padding(
         start = 14.dp,
         end = 14.dp,
         top = if (isTop) 4.dp else 0.dp,
         bottom = if (isBottom) 6.dp else 0.dp
     )
-        .clip(shape)
-        .background(assistantAnswerCardFill())
         .padding(start = 12.dp, end = 12.dp, top = innerTop, bottom = innerBottom)
 }
 
@@ -230,19 +219,11 @@ internal fun Modifier.answerFooterContainer(
     val id = answerCardMessageId(item) ?: return this
     val isTop = answerCardMessageId(previous) != id
     val isBottom = answerCardMessageId(next) != id
-    val shape = RoundedCornerShape(
-        topStart = if (isTop) 16.dp else 0.dp,
-        topEnd = if (isTop) 16.dp else 0.dp,
-        bottomStart = if (isBottom) 16.dp else 0.dp,
-        bottomEnd = if (isBottom) 16.dp else 0.dp
-    )
     return padding(
         start = 14.dp,
         end = 14.dp,
         top = if (isTop) 4.dp else 0.dp,
         bottom = if (isBottom) 6.dp else 0.dp
     )
-        .clip(shape)
-        .background(assistantAnswerCardFill())
         .padding(horizontal = 4.dp, vertical = 2.dp)
 }

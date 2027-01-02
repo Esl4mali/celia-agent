@@ -72,8 +72,6 @@ import ai.celiaag.domain.model.MessageRole
 import ai.celiaag.theme.ClaudeTerracotta
 import ai.celiaag.theme.GeminiBlue
 import androidx.compose.material.icons.rounded.HeadsetMic
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.delay
 import java.util.Locale
 import ai.celiaag.i18n.L
@@ -83,26 +81,10 @@ internal fun activeChatAgent(): AgentKind =
     ai.celiaag.ui.chat.ChatViewModelHolder.peek()?.activeAgent?.collectAsState()?.value ?: AgentKind.AGY
 
 @Composable
-internal fun userQuestionBubbleFill(): Color {
-    val colors = MaterialTheme.colorScheme
-    val dark = colors.surface.luminance() < 0.5f
-    return lerp(colors.surfaceContainerHigh, colors.primaryContainer, if (dark) 0.58f else 0.72f)
-}
+internal fun userQuestionBubbleFill(): Color = MaterialTheme.colorScheme.surfaceContainerLow
 
 @Composable
-internal fun userQuestionBubbleBorder(): Color {
-    val colors = MaterialTheme.colorScheme
-    val dark = colors.surface.luminance() < 0.5f
-    return colors.primary.copy(alpha = if (dark) 0.34f else 0.28f)
-}
-
-@Composable
-internal fun assistantAnswerCardFill(agent: AgentKind = activeChatAgent()): Color {
-    val colors = MaterialTheme.colorScheme
-    val dark = colors.surface.luminance() < 0.5f
-    val tinted = lerp(colors.secondaryContainer, agent.accent(), 0.24f)
-    return lerp(colors.surfaceContainerLow, tinted, if (dark) 0.22f else 0.30f)
-}
+internal fun userQuestionBubbleBorder(): Color = MaterialTheme.colorScheme.outlineVariant
 
 @Composable
 fun MessageBubble(
@@ -191,7 +173,7 @@ fun MessageBubble(
 
         // Message Content Bubble
         if (isUser) {
-            val bubbleShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
+            val bubbleShape = RoundedCornerShape(8.dp)
             Column(horizontalAlignment = Alignment.End) {
                 Box(
                     modifier = Modifier
@@ -323,13 +305,8 @@ fun MessageBubble(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (hasAnswerBody) Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(assistantAnswerCardFill(replyAgent))
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                        else Modifier
-                    )
+                    // Replies sit directly on the page, without a card.
+                    .then(if (hasAnswerBody) Modifier.padding(horizontal = 4.dp, vertical = 9.dp) else Modifier)
             ) {
                 if (hasAnswerBody) {
                     val body: @Composable () -> Unit = {
@@ -518,7 +495,7 @@ fun UserMessageBubble(
             displayContent.isNotBlank() && !(message.attachments.any { it.isAudio } &&
                 displayContent.trim() in setOf("Voice note", "Voice message"))
         }
-        val bubble = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)
+        val bubble = RoundedCornerShape(8.dp)
         // Tap opens actions. Long press is exclusively owned by FeedSelectionLayer.
         val actions = Modifier
                 // TalkBack: the actions under the bubble are also in its actions menu (no need to open the row).

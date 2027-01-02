@@ -5,10 +5,14 @@ import ai.celiaag.domain.model.AiModel
 import ai.celiaag.domain.model.QuotaWindowUi
 import ai.celiaag.domain.model.ThinkingPreference
 import ai.celiaag.i18n.L
+import ai.celiaag.ui.models.ModelChoiceCard
 import ai.celiaag.ui.models.ModelPickerDropdown
 import ai.celiaag.ui.models.ModelPickerPanel
 import ai.celiaag.ui.models.ModelResults
+import ai.celiaag.ui.models.ModelTierRow
 import ai.celiaag.ui.models.ModelUsage
+import ai.celiaag.ui.models.ModelVariant
+import ai.celiaag.ui.models.modelCardGridItems
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.items
@@ -20,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -114,5 +119,47 @@ class ModelPickerDropdownTest {
         }
         editor.performTextInput("New")
         compose.runOnIdle { assertEquals("New draft", draft.text.toString()) }
+    }
+
+    @Test fun tieredModelCardGridRendersWithoutIntrinsicCrash() {
+        val variants = listOf(
+            ModelVariant(AiModel(id = "gemini-low", displayName = "Gemini (Low)", baseName = "Gemini", tier = "Low", levelKey = "low"), "Low"),
+            ModelVariant(AiModel(id = "gemini-med", displayName = "Gemini (Medium)", baseName = "Gemini", tier = "Medium", levelKey = "medium"), "Medium"),
+            ModelVariant(AiModel(id = "gemini-high", displayName = "Gemini (High)", baseName = "Gemini", tier = "High", levelKey = "high"), "High"),
+            ModelVariant(AiModel(id = "gemini-xhigh", displayName = "Gemini (Extra High)", baseName = "Gemini", tier = "Extra High", levelKey = "xhigh"), "Extra High")
+        )
+        var picked = ""
+        compose.setContent {
+            MaterialTheme {
+                val search = rememberTextFieldState()
+                ModelPickerPanel(AgentKind.AGY, search, detail = null) {
+                    ModelResults(0, "", "", null) {
+                        modelCardGridItems(listOf("gemini"), keyPrefix = "test", itemKey = { it }) {
+                            ModelChoiceCard(
+                                title = "Gemini",
+                                specs = "Fast reasoning model",
+                                selected = true,
+                                accent = Color(0xFF3B82F6),
+                                onClick = { picked = "gemini-high" },
+                                tiers = {
+                                    ModelTierRow(
+                                        familyName = "Gemini",
+                                        variants = variants,
+                                        selectedModelId = "gemini-high",
+                                        accent = Color(0xFF3B82F6),
+                                        onSelect = { picked = it }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Low").assertIsDisplayed()
+        compose.onNodeWithText("Med").assertIsDisplayed()
+        compose.onNodeWithText("High").assertIsDisplayed()
+        compose.onNodeWithText("X-High").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals("gemini-xhigh", picked) }
     }
 }

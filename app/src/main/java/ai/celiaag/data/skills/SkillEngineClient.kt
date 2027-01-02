@@ -57,7 +57,7 @@ data class SkillEngineStatusResponse(
     @SerialName("total_catalog") val totalCatalog: Int = 0
 )
 
-/** Bridge client for `/api/skill-engine/*`: smart routing mode, local scripts toggle, and token savings stats. */
+/** Bridge client for `/api/skill-engine/` endpoints: smart routing mode, local scripts toggle, and token savings stats. */
 object SkillEngineClient {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
     private val jsonType = "application/json".toMediaType()

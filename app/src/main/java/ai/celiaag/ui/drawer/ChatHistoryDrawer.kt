@@ -288,7 +288,7 @@ internal fun ChatHistoryDrawer(
     val archivedIds = snapshot.catalog.archivedIds
     val candidates = snapshot.candidates
     val rows = snapshot.rows.items
-    val grouped = remember(rows) { rows.any { it is HistoryRow.Workspace } }
+    val hasGroups = remember(rows) { rows.any { it is HistoryRow.Workspace } }
     val count = snapshot.count
     val visibleAgents = remember(enabledAgents, snapshot.catalog.agents) {
         val base = enabledAgents.ifEmpty { snapshot.catalog.agents }
@@ -798,7 +798,7 @@ internal fun ChatHistoryDrawer(
                             onTogglePin = if (topLevel) ({ PinnedChats.setPinned(conv.id, conv.id !in pinnedIds) }) else null,
                             claudeActions = claudeActions,
                             onTerminateInstance = { inst, title -> instanceToTerminate = inst to title },
-                            grouped = grouped
+                            grouped = hasGroups
                         )
                     }
                 }
